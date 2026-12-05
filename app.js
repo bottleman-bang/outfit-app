@@ -603,7 +603,7 @@ $('#kidDel').onclick = () => {
 function showView(v){
   document.querySelectorAll('.view').forEach(e => e.classList.toggle('on', e.id === 'v-'+v));
   const tab = v === 'hist' ? 'home' : v;
-  document.querySelectorAll('.tabbar button').forEach(b => b.classList.toggle('on', b.dataset.view === tab));
+  document.querySelectorAll('.tabbar button').forEach(b => { const on = b.dataset.view === tab; b.classList.toggle('on', on); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); });
   document.querySelectorAll('.subtabs button').forEach(b => b.classList.toggle('on', b.dataset.sub === v));
   if (v === 'hist') renderHist();
   if (v === 'home') render();

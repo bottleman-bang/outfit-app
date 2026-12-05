@@ -30,14 +30,14 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
 :root{
-  --bg:#F7F3EF; --card:#FFFFFF; --ink:#3A3531; --sub:#8F8780; --line:#EDE6E0;
+  --bg:#F7F3EF; --card:#FFFFFF; --ink:#3A3531; --sub:#6F665F; --line:#EDE6E0;
   --soft:#F4EEE9; --acc:#F3D9CC; --acc-ink:#8C4F38; --acc-line:#E9C3B1;
   --h:30; --shadow:0 4px 18px rgba(90,60,40,.06);
   --hero-a:hsl(var(--h) 55% 91%); --hero-b:hsl(calc(var(--h) + 14) 45% 85%); --hero-ink:hsl(var(--h) 25% 22%);
-  --hero-glass:rgba(255,255,255,.5); --ok-ink:#2F8F5B; --bad-ink:#C9705A;
+  --hero-glass:rgba(255,255,255,.5); --ok-ink:#217346; --bad-ink:#A9492F;
 }
 @media (prefers-color-scheme: dark){
-  :root{ --bg:#1C1A18; --card:#262321; --ink:#ECE6E1; --sub:#A39B94; --line:#36312D;
+  :root{ --bg:#1C1A18; --card:#262321; --ink:#ECE6E1; --sub:#B0A8A1; --line:#36312D;
     --soft:#2F2B28; --acc:#4A362C; --acc-ink:#F0C4AF; --acc-line:#5E4436; --shadow:0 4px 18px rgba(0,0,0,.3);
     --hero-a:hsl(var(--h) 22% 25%); --hero-b:hsl(calc(var(--h) + 14) 18% 19%); --hero-ink:#F1ECE8; --hero-glass:rgba(255,255,255,.08); --ok-ink:#7FD3A0; --bad-ink:#F0A08C; }
 }
@@ -331,9 +331,9 @@ input{font:inherit;color:inherit}
 .upd{font-size:12.5px;color:var(--sub);font-weight:600;margin-top:2px}
 .badge{font-size:11px;font-weight:800;background:var(--acc);color:var(--acc-ink);border-radius:999px;padding:2px 8px;margin-left:6px;vertical-align:2px}
 .disc{font-size:12px;color:var(--sub);text-align:center;line-height:1.6;margin:16px 6px 8px}
-:root{--up:#D9534A;--dn:#3C78D0;--flat-bg:#ECE7E2}
+:root{--up:#C4362D;--dn:#2A65BD;--flat-bg:#ECE7E2}
 @media (prefers-color-scheme: dark){ :root{--up:#F07A6E;--dn:#6FA0EC;--flat-bg:#3A3530} }
-.usclr{--up:#1F9D5B;--dn:#D9534A}
+.usclr{--up:#167A45;--dn:#C4362D}
 @media (prefers-color-scheme: dark){ .usclr{--up:#4CC387;--dn:#F07A6E} }
 .up{color:var(--up)}.dn{color:var(--dn)}.fl{color:var(--sub)}
 .mbrief .tt{font-weight:800;font-size:16px;margin-bottom:6px}
@@ -721,6 +721,91 @@ body.brp-on .toast{bottom:calc(164px + env(safe-area-inset-bottom))}
 .siri-url .cpy{margin:0;flex:none}
 .siri-go{display:block;text-align:center;text-decoration:none;margin:8px 0 4px}
 .siri-sub{display:block;text-align:center;font-size:12.5px;color:var(--sub);margin-bottom:6px}
+/* ===== 다듬기 (impeccable polish): 가독성 · 터치 영역 · 상태 표시 ===== */
+body{word-break:keep-all;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+/* 폭이 좁은 격자·표는 기존 줄바꿈 규칙을 그대로 둬요 */
+.tmap,.pgrid,.hwrap,.dchip,.tabbar,.pills,.seg2,.subtabs{overflow-wrap:normal}
+.big,.hlab,.hcol{font-variant-numeric:normal}
+h2,h3,.headline,.ntitle,.onb-slide h3{text-wrap:balance}
+::selection{background:var(--acc);color:var(--acc-ink)}
+input,textarea{caret-color:var(--acc-ink)}
+:focus-visible{outline:2px solid var(--acc-ink);outline-offset:2px}
+a{text-underline-offset:3px}
+
+/* 아이콘: 한 가지 선 굵기 */
+.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;display:block}
+.icon-btn{width:44px;height:44px;flex:none}
+.icon-btn .i{width:22px;height:22px}
+#refreshBtn .i{width:18px;height:18px}
+
+/* 아래 탭: 선택한 탭을 알약 모양으로 표시 */
+.tabbar button{gap:3px;min-height:52px;transition:color .18s ease-out}
+.tabbar button .e{display:grid;place-items:center;width:56px;height:30px;border-radius:999px;filter:none;opacity:1;transition:background-color .18s ease-out}
+.tabbar button.on{color:var(--acc-ink)}
+.tabbar button.on .e{background:var(--acc)}
+.tabbar button:active .e{background:var(--soft)}
+.tabbar .ndot{top:5px;left:calc(50% + 8px)}
+body{padding-bottom:calc(86px + env(safe-area-inset-bottom))}
+.toast{bottom:calc(98px + env(safe-area-inset-bottom))}
+.tip{bottom:calc(90px + env(safe-area-inset-bottom))}
+.brp{bottom:calc(80px + env(safe-area-inset-bottom))}
+body.brp-on{padding-bottom:calc(160px + env(safe-area-inset-bottom))}
+body.brp-on .toast{bottom:calc(172px + env(safe-area-inset-bottom))}
+
+/* 누르기 편한 크기 */
+.subtabs button{min-height:38px;padding-left:16px;padding-right:16px}
+.loc,.mode,.brbtn{min-height:44px}
+.loc.add{width:44px}
+.pills button{min-height:34px}
+.seg2 button{min-height:38px}
+.variants button{min-height:44px}
+.chip{min-height:40px}
+.say{width:44px;height:44px}
+.say.sm{width:32px;height:32px}
+.nbtn,.cpy,.tk-st button{min-height:36px}
+.nbtn{display:inline-flex;align-items:center}
+.nrel button,.nhist button{min-height:40px}
+.saved .x,.banner .x{min-width:44px;min-height:44px}
+button{transition:background-color .15s ease-out,border-color .15s ease-out,transform .15s ease-out}
+.btn:disabled,button:disabled{opacity:.5;cursor:default}
+@media (hover:hover){ .icon-btn:hover,.drow:hover,.result:hover,.mrow:hover{background:var(--soft)} .btn:hover,.chip:hover{filter:brightness(.98)} }
+
+/* 읽기 편하게 */
+.card h2{margin-bottom:8px}
+.dchip .dn,.dchip .dt,.ncat,.nm,.nnote,.disc,.fcnote,.tk-note{font-size:12.5px}
+.pbtn .pl small{font-size:12px;opacity:.8}
+.pbtn .px{font-size:12px;opacity:.85}
+.hero-date,.hero-date .addr,.hero-sub,.big small{opacity:.9}
+.mbrief li,.total li{border-top-style:solid;border-top-color:var(--line)}
+.fb-l li,.smp{border-top-style:solid;border-top-color:var(--line)}
+
+@media (max-width: 359px){
+  .loc{padding-left:10px;padding-right:10px}
+  .subtabs button{padding-left:11px;padding-right:11px}
+  .seg2 button{padding-left:10px;padding-right:10px}
+  .pbtn .px{font-size:11px;letter-spacing:-.3px;white-space:nowrap}
+  .tabbar button .e{width:44px;height:28px}
+  .variants button{min-height:44px}
+}
+@media (max-height: 520px){
+  body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
+  .tabbar button{min-height:44px;gap:0}
+  .tabbar button .e{width:44px;height:24px}
+  .tabbar button .e .i{width:20px;height:20px}
+  .tabbar .ndot{top:2px}
+  .toast{bottom:calc(74px + env(safe-area-inset-bottom))}
+  .tip{bottom:calc(70px + env(safe-area-inset-bottom))}
+}
+@media (max-height: 520px) and (min-width: 600px) and (orientation: landscape){
+  body{padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+  .toast{bottom:calc(16px + env(safe-area-inset-bottom))}
+  .tip{bottom:calc(12px + env(safe-area-inset-bottom))}
+}
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{transition-duration:.01s !important}
+  .sheet,.toast,.tip,.ptr{transition-property:opacity !important}
+  .onb-card,.say.wait,.brbtn.live svg path,.tdots i{animation:none !important}
+}
 </style>
 </head>
 <body>
@@ -768,7 +853,7 @@ body.brp-on .toast{bottom:calc(164px + env(safe-area-inset-bottom))}
 
     </div><div class="col">
     <section class="card" id="fcCard">
-      <div class="fc-head"><h2 style="margin:0;display:flex;align-items:center;gap:2px">예보<button class="icon-btn" id="refreshBtn" aria-label="새로고침" style="width:32px;height:32px;font-size:17px">↻</button></h2>
+      <div class="fc-head"><h2 style="margin:0;display:flex;align-items:center;gap:2px">예보<button class="icon-btn" id="refreshBtn" aria-label="새로고침"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6.300"/><path d="M20 4v7h-7"/></svg></button></h2>
         <div class="seg2" id="fcTabs"><button data-t="hourly" class="on">시간별</button><button data-t="daily">날짜별</button></div></div>
       <div id="fcBody"></div>
     </section>
@@ -785,7 +870,7 @@ body.brp-on .toast{bottom:calc(164px + env(safe-area-inset-bottom))}
   <div class="wrap">
     <div class="subtabs" role="tablist"><button data-sub="home">☀️ 오늘</button><button data-sub="hist">📒 기록</button></div>
     <div class="top"><b style="font-size:22px">옷차림 기록</b>
-      <button class="icon-btn" id="addRecBtn" aria-label="기록 추가" style="font-size:26px;color:var(--ink)">＋</button></div>
+      <button class="icon-btn" id="addRecBtn" aria-label="기록 추가" style="color:var(--ink)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
     <div class="hscroll-row" id="histFilter" style="margin-bottom:8px"></div>
     <div class="stat" id="stats"></div>
     <div id="histList"></div>
@@ -796,7 +881,7 @@ body.brp-on .toast{bottom:calc(164px + env(safe-area-inset-bottom))}
 <main class="view" id="v-news">
   <div class="wrap">
     <div class="top"><div><b style="font-size:24px">뉴스</b><div class="upd" id="nwUpd"></div></div>
-      <button class="icon-btn" id="nwRefresh" aria-label="새로고침">↻</button></div>
+      <button class="icon-btn" id="nwRefresh" aria-label="새로고침"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6.300"/><path d="M20 4v7h-7"/></svg></button></div>
     <div id="nwBody"></div>
   </div>
 </main>
@@ -805,7 +890,7 @@ body.brp-on .toast{bottom:calc(164px + env(safe-area-inset-bottom))}
 <main class="view" id="v-market">
   <div class="wrap">
     <div class="top"><div><b style="font-size:24px">증시</b><div class="upd" id="mkUpd"></div></div>
-      <button class="icon-btn" id="mkRefresh" aria-label="새로고침">↻</button></div>
+      <button class="icon-btn" id="mkRefresh" aria-label="새로고침"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6.300"/><path d="M20 4v7h-7"/></svg></button></div>
     <div id="mkBody"></div>
   </div>
   <div class="tip" id="tipBox"></div>
@@ -815,7 +900,7 @@ body.brp-on .toast{bottom:calc(164px + env(safe-area-inset-bottom))}
 <main class="view" id="v-daily">
   <div class="wrap">
     <div class="top"><div><b style="font-size:24px">Daily Up</b><div class="upd" id="duUpd"></div></div>
-      <button class="icon-btn" id="duRefresh" aria-label="새로고침">↻</button></div>
+      <button class="icon-btn" id="duRefresh" aria-label="새로고침"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6.300"/><path d="M20 4v7h-7"/></svg></button></div>
     <div id="duBody"></div>
   </div>
 </main>
@@ -943,11 +1028,11 @@ body.brp-on .toast{bottom:calc(164px + env(safe-area-inset-bottom))}
 </main>
 
 <nav class="tabbar">
-  <button class="on" data-view="home"><span class="e">🌤️</span>날씨</button>
-  <button data-view="news"><span class="e">📰</span>뉴스</button>
-  <button data-view="market"><span class="e">📈</span>증시</button>
-  <button data-view="daily"><span class="e">🌱</span>Daily Up<i class="ndot" id="duDot" hidden></i></button>
-  <button data-view="set"><span class="e">⚙️</span>설정</button>
+  <button class="on" aria-current="page" data-view="home"><span class="e"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="8" r="3"/><path d="M8 2v1M2 8h1M3.8 3.8l.7.7M12.2 3.8l-.7.7"/><path d="M9 20h8.5a3.5 3.5 0 0 0 .4-7A5 5 0 0 0 8.300 13.600 3.250 3.250 0 0 0 9 20Z"/></svg></span>날씨</button>
+  <button data-view="news"><span class="e"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9h10M7 13h5M7 16h5M15.500 13h1.500v3h-1.500z"/></svg></span>뉴스</button>
+  <button data-view="market"><span class="e"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v13a3 3 0 0 0 3 3h13"/><path d="m8 14 3.500-4 3 3L20 7M16 7h4v4"/></svg></span>증시</button>
+  <button data-view="daily"><span class="e"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21v-8"/><path d="M12 13C12 9 9 7 4 7c0 4 3 6 8 6ZM12 11c0-4 3-7 8-7 0 5-3 7-8 7Z"/></svg></span>Daily Up<i class="ndot" id="duDot" hidden></i></button>
+  <button data-view="set"><span class="e"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg></span>설정</button>
 </nav>
 
 <div class="dim" id="dim"></div>
@@ -1006,7 +1091,7 @@ body.brp-on .toast{bottom:calc(164px + env(safe-area-inset-bottom))}
 </div></div>
 
 <div class="ptr" id="ptr"><span class="ic">↻</span><span class="tx">당겨서 새로고침</span></div>
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="config.js"></script>
 <script src="concepts.js"></script>
