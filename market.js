@@ -6,31 +6,67 @@ function dcLoad(name){
   try { const c = JSON.parse(localStorage.getItem('outfit.' + name)); if (c && c.data) DC[name] = c; } catch(e){}
   return DC[name];
 }
-async function loadData(name, force){
+const pendingData = {};
+const failedData = {};
+function loadData(name, force){
+  if (pendingData[name]) return pendingData[name];
+  pendingData[name] = fetchData(name, force).finally(() => delete pendingData[name]);
+  return pendingData[name];
+}
+async function fetchData(name, force){
   const c = dcLoad(name);
   if (!force && c && Date.now() - c.at < 8 * 60e3) return c.data;
   try {
     const r = await fetch(`${DATA}${name}.json?t=${Math.floor(Date.now() / 6e4)}`, {cache: 'no-store'});
     if (!r.ok) throw 0;
     const data = await r.json();
+    delete failedData[name];
     DC[name] = {at: Date.now(), data};
     try { localStorage.setItem('outfit.' + name, JSON.stringify(DC[name])); } catch(e){}
     return data;
   } catch(e){
+    failedData[name] = Date.now();
     if (c) return c.data;
     throw e;
   }
 }
 const ago = iso => {
-  if (!iso) return '';
-  const m = Math.round((Date.now() - new Date(iso)) / 60e3);
-  if (m < 1) return '방금';
-  if (m < 60) return `${m}분 전`;
-  if (m < 60 * 24) return `${Math.round(m / 60)}시간 전`;
-  const d = new Date(iso); return `${d.getMonth() + 1}/${d.getDate()}`;
+  const minutes = Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 60000));
+  if (!Number.isFinite(minutes)) return '';
+  if (minutes < 1) return '방금';
+  if (minutes < 60) return minutes + '분 전';
+  if (minutes < 1440) return Math.floor(minutes / 60) + '시간 전';
+  return Math.floor(minutes / 1440) + '일 전';
 };
-// 다음 업데이트 시각 (시간표: 뉴스 8·12·16시, 증시 7·17시 — outfit-data/build.py)
-const nextAt = hours => { const d = new Date(), h = d.getHours() + d.getMinutes() / 60, n = hours.find(x => x > h + 0.25); return n != null ? fmtHour(n) : '내일 ' + fmtHour(hours[0]); };
+const kstStamp = new Intl.DateTimeFormat('ko-KR', {
+  timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+});
+function feedTimes(name){
+  const now = Date.now();
+  const midnight = Math.floor((now + 9 * 3600e3) / 86400e3) * 86400e3 - 9 * 3600e3;
+  const hours = name === 'daily' ? [7] : [7, 17];
+  const slots = [-1, 0, 1].flatMap(day => hours.map(hour => midnight + day * 86400e3 + hour * 3600e3));
+  const next = slots.findIndex(slot => slot > now);
+  return {due: slots[next - 1], next: slots[next], midnight};
+}
+function updateFeedLabel(name, data){
+  const {due, next, midnight} = feedTimes(name);
+  const hour = time => fmtHour(new Date(time + 9 * 3600e3).getUTCHours());
+  const updated = Date.parse(data.updated);
+  const edition = new Date(due + 9 * 3600e3).toISOString().slice(0, 10);
+  const missing = name === 'daily' ? ['talks', 'tips'].some(k => data[k]?.[0]?.date !== edition) : updated < due;
+  const pieces = [Number.isFinite(updated) ? kstStamp.format(updated) + ' 기준 (' + ago(data.updated) + ')' : '생성 시각 미확인'];
+  if (missing) pieces.push(hour(due) + ' 회차 대기 중');
+  pieces.push('다음 예정 ' + (next >= midnight + 86400e3 ? '내일 ' : '') + hour(next) + ' · 한국시간');
+  if (data.focus) pieces.push(data.focus === 'us' ? '미국 증시 중심' : '한국 증시 중심');
+  if (failedData[name]) pieces.push('연결 실패 · 저장본 표시');
+  $({market:'#mkUpd', news:'#nwUpd', daily:'#duUpd'}[name]).textContent = pieces.join(' · ');
+}
+function needsFeedCheck(name){
+  const last = dcLoad(name)?.at || 0;
+  return !pendingData[name] && Date.now() - (failedData[name] || 0) >= 60000 &&
+    (Date.now() - last >= 8 * 60000 || last < feedTimes(name).due);
+}
 const hhmm = iso => { const d = new Date(iso); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
 const updn = v => v > 0.004 ? 'up' : v < -0.004 ? 'dn' : 'fl';
 const krVal = v => v == null ? '–' : v >= 1e6 ? `${(v / 1e6).toFixed(2)}조` : `${fmt(v / 100, 0)}억`;          // 백만원 → 조/억
@@ -158,9 +194,8 @@ async function renderMarket(force){
   if (!M || force){
     if (!M) el.innerHTML = '<div class="empty"><div class="e">📈</div>시장 데이터를 불러오는 중이에요…</div>';
     try { M = await loadData('market', force); } catch(e){ if (!M){ el.innerHTML = '<div class="empty"><div class="e">📡</div>데이터를 불러오지 못했어요.<br>인터넷 연결을 확인해 주세요.</div>'; return; } }
-  } else if (Date.now() - (dcLoad('market')?.at || 0) > 8 * 60e3) loadData('market').then(() => renderMarket()).catch(() => {});
-  const age = (Date.now() - new Date(M.updated)) / 60e3;
-  $('#mkUpd').textContent = `${ago(M.updated)} 업데이트${M.focus ? (M.focus === 'us' ? ' · 🇺🇸 미국 증시 중심' : ' · 🇰🇷 한국 증시 중심') : ''} · 다음 ${nextAt([7, 17])}`;
+  } else if (needsFeedCheck('market')) loadData('market', true).then(() => renderMarket()).catch(() => {});
+  updateFeedLabel('market', M);
   const mac = M.macro || {}, find = (cat, id) => (mac[cat] || []).find(x => x.id === id);
   const brief = (M.brief && M.brief.length) ? M.brief : ruleMarketBrief(M);
   const regions = ['미국', '아시아', '유럽'];

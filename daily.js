@@ -272,8 +272,8 @@ async function renderDailyUp(force){
   if (!D || force){
     if (!D) el.innerHTML = '<div class="empty"><div class="e">🌱</div>오늘의 Daily Up을 불러오는 중이에요…</div>';
     try { D = await loadData('daily', force); } catch(e){ if (!D){ el.innerHTML = '<div class="empty"><div class="e">📡</div>불러오지 못했어요.<br>인터넷 연결을 확인해 주세요.</div>'; return; } }
-  } else if (Date.now() - (dcLoad('daily')?.at || 0) > 8 * 60e3) loadData('daily').then(() => { if ($('#v-daily').classList.contains('on') && !talkBusy) renderDailyUp(); }).catch(() => {});
-  $('#duUpd').textContent = '매일 아침 7시에 새로 나와요';
+  } else if (needsFeedCheck('daily')) loadData('daily', true).then(() => { if ($('#v-daily').classList.contains('on') && !talkBusy && document.activeElement?.id !== 'tkInput') renderDailyUp(); }).catch(() => {});
+  updateFeedLabel('daily', D);
   const parts = [S.talkOn !== false ? talkCard(D) : '', S.tipOn !== false ? tipCard(D) : ''].filter(Boolean);
   el.innerHTML = (parts.length ? `<div class="cols${parts.length < 2 ? ' one' : ''}">${parts.map(x => `<div class="col">${x}</div>`).join('')}</div>`
     : '<div class="empty"><div class="e">🌱</div>설정 → Daily Up에서 보고 싶은 메뉴를 켜 주세요</div>') +
@@ -350,3 +350,25 @@ document.addEventListener('click', e => {
   }
 });
 $('#duRefresh').onclick = () => { toast('Daily Up을 새로 불러와요'); renderDailyUp(true); };
+
+// 화면을 계속 켜 두거나 홈 화면에서 돌아와도 현재 회차를 확인해요.
+async function refreshVisibleFeed(){
+  if (document.hidden) return;
+  const name = ['news', 'market', 'daily'].find(n => $('#v-' + n).classList.contains('on'));
+  if (!name) return;
+  const previous = dcLoad(name)?.data;
+  if (previous) updateFeedLabel(name, previous);
+  if (name === 'daily' && (talkBusy || document.activeElement?.id === 'tkInput')) return;
+  if (!needsFeedCheck(name)) return;
+  try {
+    const data = await loadData(name, true);
+    if (!$('#v-' + name).classList.contains('on')) return;
+    updateFeedLabel(name, data);
+    if (!previous || previous.updated !== data.updated){
+      ({news: renderNews, market: renderMarket, daily: renderDailyUp})[name]();
+    }
+  } catch(e){}
+}
+setInterval(refreshVisibleFeed, 60000);
+document.addEventListener('visibilitychange', refreshVisibleFeed);
+window.addEventListener('pageshow', refreshVisibleFeed);
