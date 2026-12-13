@@ -48,6 +48,19 @@ AI 코딩 도구(Codex, Claude Code 등)와 사람이 함께 읽는 문서예요
 - 판단은 `core.js`의 `rainChange(prev, cur, ranges)` 순수 함수(전역 상태 없음, `MPCore`로 노출 → 나중에 Worker 푸시에서 재사용). 우산 단계 0(필요 없음) → 2(필요)로 바뀐 시간대만 알려요. 값이 빠진 시간대·다른 장소·전날 기록 없음은 비교하지 않아요.
 - 오늘 화면의 우산 알림 위에 한 상자로, 브리핑에는 한 문장으로 나와요. 이미 지난 시간대는 빼요.
 
+## ⛳ 골프 예약 · 🧺 주말 나들이 · 💵 우리 집 지갑
+- 골프 예약: `S.golfBook[{lat,lon,date,time,holes,memo,addr,score0}]`(`golf.js`). 예약한 날은 그 시각(분 단위, 예: 7:37)으로 `golfDay()`를 계산해요. 해 뜨기 전 티오프도 그대로 넣어요. `.ics`는 Asia/Seoul·전날 저녁·2시간 전 알림.
+- 주말 나들이: 금·토·일에만 `core.js`의 `weekendOuting()`/`outingDay()`. 9~18시 중 비·눈·낙뢰 없고 바람 약하고 체감 3~31°, 초미세먼지 보통 이하인 **연속 2시간**을 추천해요. 점수는 보여 주지 않고, 좋은 때가 없으면 억지로 추천하지 않아요.
+- 우리 집 지갑: 증시 💱 카드 맨 위 한 줄(`market.js`의 `walletLine()`). 원/달러 값·전 거래일 대비·시각이 모두 있을 때만, '100달러 결제에 드는 원화' 방향만 말해요. 예측·투자 권유는 넣지 않아요.
+
+## 🔔 비 알림 (웹 푸시)
+- 앱 설정 '🔔 비 알림'을 켜면 **지금 보는 국내 장소 한 곳**의 좌표와 푸시 주소만 KV `w:<pushId>`에 보관해요(시리 동기화와 별개). 끄면 지워요.
+- Worker cron(UTC): `0 12 * * *` = 밤 9시 내일 시간별 비 저장, `30 21 * * *` = 아침 6시 30분에 `rainChange()`로 비교해서 **0→2로 바뀐 시간대가 있을 때만** 보내요. 같은 날 두 번 보내지 않아요. 410/404면 구독을 지워요.
+- 암호화·서명은 `tts-worker/push.js`(RFC 8291 aes128gcm + RFC 8292 VAPID, WebCrypto만). RFC 8291 부록의 시험값과 똑같이 나오는 것을 확인했어요.
+- 키: 공개키는 `config.js`의 `vapidPub`·`wrangler.toml`의 `VAPID_PUB`. 비밀키(JWK)는 `~/.config/morningpick/vapid.json`에 있고 `npx wrangler@4 secret put VAPID_JWK`로 Worker에 넣어요(저장소에는 절대 넣지 않아요). 키를 바꾸면 모든 구독이 끊겨요.
+- 아이폰은 **홈 화면에 추가한 앱**에서만(iOS 16.4+) 켤 수 있어요. 무료 플랜 한도 때문에 구독은 30개까지.
+- 로컬 시험: `tts-worker/.dev.vars`에 `DEV=1`과 `VAPID_JWK='…'`를 넣고 `wrangler dev` → `/__cron?k=evening|morning`(DEV에서만 열림).
+
 ## 서버: Cloudflare Worker `morningpick-tts` (`tts-worker/`)
 - 주소: https://morningpick-tts.morningpick.workers.dev · 배포: `cd tts-worker && npx wrangler@4 deploy`
 - `prelude.js`가 `window = globalThis`로 맞춘 뒤 앱의 `concepts·phrases·regions·core.js`를 그대로 묶어 써요.
@@ -57,6 +70,7 @@ AI 코딩 도구(Codex, Claude Code 등)와 사람이 함께 읽는 문서예요
     - 위치는 폰의 현재 좌표를 먼저 쓰고, 없거나 앱 위치에서 1.5km 안이면 앱에서 마지막으로 본 위치를 써요.
     - 날씨는 2일치만 받아요(앱의 16일치와 오늘 문장이 같은 것을 확인했어요).
   - `/sync` POST/DELETE → 설정·위치·옷 기록을 KV `p:<id>`에 보관하거나 지워요. 앱 설정의 '시리·AI 비서로 듣기'를 켠 사람만 보관해요.
+  - `/push` POST/DELETE → 🔔 비 알림 구독(위 참고). cron은 `scheduled()`.
 - KV namespace `TTS`(id 75ba81ca…)는 음성 캐시와 프로필에 같이 써요.
 - 무료 플랜 CPU 한도(10ms) 근처예요(측정값 6~22ms). 서버가 켜질 때 예열(warmUp)을 해요. `core.js`에 느린 처리(예: `localeCompare`, 큰 배열을 매번 새로 만들기)를 넣지 마세요.
 
@@ -87,9 +101,10 @@ AI 코딩 도구(Codex, Claude Code 등)와 사람이 함께 읽는 문서예요
 
 - (2026-12) ⛳ 골프장 검색·라운딩 카드 추가 (`golf.js`, `golfdb.js`, `core.js`의 골프 계산)
 - (2026-12) 🔔 어젯밤 예보 대비 새로 생긴 비 알려주기 (GPT와 토론한 로드맵 1단계)
+- (2026-12) 로드맵 2단계(골프 예약·.ics, 주말 나들이, 우리 집 지갑)·3단계(비 알림 웹 푸시) (sw v31)
 
 ## 남은 아이디어
-- 로드맵(GPT 토론 합의): 2단계 골프 예약 저장·`.ics`, 주말 나들이 시간, 원/달러 '우리 집 지갑' 한 줄 → 3단계 동의한 장소에만 조건부 웹 푸시(Worker cron, 1단계 판단 함수 재사용)
+- 비 알림 다음 후보: 골프 예약 전날 저녁 '라운딩 지수' 알림(같은 cron 재사용)
 - 더 자연스러운 한국어 AI 음성: **Supertonic 3**(슈퍼톤 공개 모델, 폰 안에서 실행, 약 400MB, OpenRAIL 라이선스)을 '고품질 목소리 내려받기'로 넣는 방안. 샘플 테스트를 아직 못 했어요(보안 정책으로 실행이 막힘).
 - Gemini 음성: 무료 한도가 계정마다 다르고 적어요. 키는 사용자가 직접 `wrangler secret put`으로 넣어야 해요.
 - 안드로이드 음성 비서는 무료 공식 방법이 없어서, 홈 화면 아이콘을 길게 눌러 나오는 '오늘의 브리핑'으로 대신해요.

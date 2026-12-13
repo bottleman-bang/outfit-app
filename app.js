@@ -575,6 +575,7 @@ function renderHist(){
 
 /* ================== 렌더: 설정 ================== */
 function renderSettings(){
+  if (typeof renderPush === 'function'){ renderPush(); pushResync(); }
   $('#stepOpts').innerHTML = [['daily','👗 일상복'], ['sport','⛳ 운동'], ['kid','🧒 아이옷']].map(([g, l]) => `<div class="steprow"><span>${l}</span>
     <div class="seg2">${[1, 2, 3].map(n => `<button class="${S.fcStep[g] === n ? 'on' : ''}" data-g="${g}" data-n="${n}">${n}시간</button>`).join('')}</div></div>`).join('');
   $('#periodOpts').innerHTML = PERIODS.map(p => `<button class="chip ${S.periods.includes(p.k) ? 'on' : ''}" data-p="${p.k}">${p.label} <small>${p.t}</small></button>`).join('');

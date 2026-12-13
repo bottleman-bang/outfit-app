@@ -1107,6 +1107,18 @@ button{transition:background-color .15s ease-out,border-color .15s ease-out,tran
       </div>
     </div>
 
+    <div class="sgroup" id="pushGroup" hidden>🔔 비 알림</div>
+    <div class="card" id="pushCard" style="margin-top:4px" hidden>
+      <button class="set-item" id="pushRow">☔ 어젯밤 예보에 없던 비 알려주기 <i class="switch" id="pushSwitch"></i></button>
+      <div class="why" id="pushWhy" style="margin:2px 0 4px">밤 9시 예보에는 없던 비가 아침에 새로 생기면, <b>아침 6시 반쯤 한 번만</b> 알려요. 비가 없거나 이미 예보된 비면 조용해요.</div>
+      <div id="pushBox" hidden>
+        <div class="steprow"><span>📍 알림 받을 장소</span><b id="pushPlace"></b></div>
+        <button class="set-item" id="pushHere">지금 보는 장소로 바꾸기 <span>›</span></button>
+        <div class="why" style="margin:6px 0 0">시간대는 위에서 고른 <b id="pushPeriods"></b>예요. 이 장소의 좌표와 알림 주소만 모닝픽 서버(무료 Cloudflare)에 보관하고, 끄면 바로 지워요.</div>
+      </div>
+      <div class="why" id="pushNo" hidden style="margin:6px 0 0"></div>
+    </div>
+
     </div><div class="col">
     <div class="sgroup">⚙️ 공통</div>
     <div class="card" style="margin-top:4px">

@@ -731,7 +731,7 @@ function rainChangeSum(list){
   const items = list.map(c => {
     const what = c.cur.snow >= 0.5 ? `눈 ${r1(c.cur.snow)}cm` : c.cur.mm >= 0.1 ? `비 ${r1(c.cur.mm)}mm` : `비 올 확률 ${c.cur.p}%`;
     const span = c.hours.length ? fmtRange(c.hours[0], c.hours[c.hours.length - 1] + 1) : fmtRange(c.h0, c.h1 + 1);
-    return `${c.label} ${span} ${what}`;
+    return `${c.label}(${span}) ${what}`;
   });
   const snow = list.some(c => c.cur.snow >= 0.5);
   return {head: `어제 ${fmtHour(mh)} 예보에는 없던 ${snow ? '눈·비' : '비'}가 생겼어요`, items, tail: snow ? '우산과 미끄럽지 않은 신발 챙기기' : '우산 챙기기'};
@@ -935,4 +935,4 @@ function briefParts(br){
   return {a: j('a', '\n'), b: j('b', ' '), c: j('c', '\n')};
 }
 
-window.MPCore = {setNow: f => { NOWFN = f || (() => new Date()); }, buildModes, golfDay, rainChange, hourlyOf, outingDay, buildBrief, briefParts, speakable, nearestKR, inKorea, wxUrls, MODE};
+window.MPCore = {setNow: f => { NOWFN = f || (() => new Date()); }, buildModes, golfDay, rainChange, rainChangeSum, hourlyOf, outingDay, PERIODS, buildBrief, briefParts, speakable, nearestKR, inKorea, wxUrls, MODE};

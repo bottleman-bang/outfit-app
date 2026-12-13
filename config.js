@@ -11,4 +11,6 @@ window.APP_CONFIG = {
   // 영어 읽기 AI 음성 (Cloudflare Workers AI 무료 사용량, tts-worker/ 폴더). 비우면 기기 내장 음성만 써요.
   ttsUrl: 'https://morningpick-tts.morningpick.workers.dev/',
   dataUrl: 'https://raw.githubusercontent.com/bottleman-bang/outfit-data/data/',
+  // 🔔 비 알림(웹 푸시) 공개키. 비밀키는 Worker에만 있어요. 비우면 알림 설정이 안 보여요.
+  vapidPub: 'BFTFgD3vP7HfTpcvGRBpaDXordcrifdWkS1_jjqEYawa9C_kGJ_UwCJkWwI0Ci-GlW7geO2-_T-TeXbyUoirmQA',
 };

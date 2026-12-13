@@ -3,11 +3,14 @@
 //  /brief   🔊 오늘의 브리핑 (시리 단축어·AI 비서용): 앱과 똑같은 core.js로 날씨·뉴스·증시·Daily Up 문장을 만들어요.
 //           ?u=<내 코드>&lat=&lon= (폰의 지금 위치, 없으면 앱에서 마지막으로 본 위치) &fmt=siri|text|json
 //  /sync    앱이 브리핑에 필요한 설정·위치·옷 기록을 보관/삭제 (앱 설정에서 '시리·AI 비서로 듣기'를 켠 사람만)
+//  /push    🔔 비 알림 구독 (앱 설정에서 켠 사람·동의한 장소만). cron: 밤 9시 내일 예보 저장 → 아침 6시 30분 비교해서
+//           어젯밤 예보에 없던 비가 생긴 날에만 알림 (판단은 앱과 같은 core.js의 rainChange)
 import './prelude.js';
 import '../concepts.js';
 import '../phrases.js';
 import '../regions.js';
 import '../core.js';
+import { sendPush } from './push.js';
 
 const C = globalThis.MPCore;
 // 서버가 켜질 때 한 번 미리 돌려 둬요 (행정구역 좌표 읽기 + 가짜 날씨로 브리핑 한 번) → 실제 요청은 빠르게
@@ -50,7 +53,12 @@ export default {
     const url = new URL(req.url);
     if (url.pathname === '/brief') return brief(url, env);
     if (url.pathname === '/sync') return sync(req, url, env);
+    if (url.pathname === '/push') return pushSub(req, url, env);
+    if (env.DEV && url.pathname === '/__cron') return new Response(JSON.stringify(await pushCron(env, url.searchParams.get('k'))), { headers: { 'Content-Type': 'application/json' } });
     return tts(req, url, env, ctx);
+  },
+  async scheduled(ev, env, ctx) {
+    ctx.waitUntil(pushCron(env, new Date(ev.scheduledTime).getUTCHours() < 15 ? 'evening' : 'morning'));
   },
 };
 
@@ -181,4 +189,77 @@ async function sync(req, url, env) {
   };
   await env.TTS.put('p:' + id, JSON.stringify(prof), { expirationTtl: 400 * 86400 });
   return res({ ok: true });
+}
+
+/* ---------------- 🔔 비 알림 (웹 푸시) ---------------- */
+const corsFor = (req, methods) => { const o = req.headers.get('Origin') || '';
+  return { 'Access-Control-Allow-Origin': ALLOW.test(o) ? o : 'https://morningpick.pages.dev', 'Vary': 'Origin',
+    'Access-Control-Allow-Methods': methods, 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '86400' }; };
+const vapidOf = env => { try { return env.VAPID_JWK && env.VAPID_PUB ? { jwk: JSON.parse(env.VAPID_JWK), pub: env.VAPID_PUB, subject: 'https://morningpick.pages.dev' } : null; } catch (e) { return null; } };
+const MAX_SUBS = 30; // 무료 플랜 한 번 실행에 바깥 요청 50번 → 구독당 날씨 1번 + 알림 1번
+
+async function pushSub(req, url, env) {
+  const cors = corsFor(req, 'POST, DELETE');
+  const res = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
+  if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
+  const origin = req.headers.get('Origin') || '';
+  if (origin && !ALLOW.test(origin)) return res({ ok: false }, 403);
+  if (req.method === 'DELETE') {
+    const id = url.searchParams.get('id') || '';
+    if (ID.test(id)) await env.TTS.delete('w:' + id);
+    return res({ ok: true });
+  }
+  if (req.method !== 'POST') return res({ ok: false }, 405);
+  const raw = await req.text(); if (raw.length > 8000) return res({ ok: false }, 413);
+  let b; try { b = JSON.parse(raw); } catch (e) { return res({ ok: false }, 400); }
+  const id = String(b && b.id || ''), sub = b && b.sub, pl = b && b.place;
+  const okEnd = sub && typeof sub.endpoint === 'string' && (/^https:\/\//.test(sub.endpoint) || (env.DEV && /^http:\/\/127\.0\.0\.1:/.test(sub.endpoint))) && sub.endpoint.length < 1000;
+  const okKeys = sub && sub.keys && typeof sub.keys.p256dh === 'string' && typeof sub.keys.auth === 'string' && sub.keys.p256dh.length < 200 && sub.keys.auth.length < 100;
+  if (!ID.test(id) || !okEnd || !okKeys || !pl || !Number.isFinite(+pl.lat) || !Number.isFinite(+pl.lon) || !C.inKorea(+pl.lat, +pl.lon)) return res({ ok: false, why: 'bad' }, 400);
+  const old = await env.TTS.get('w:' + id, 'json');
+  const place = { lat: +(+pl.lat).toFixed(3), lon: +(+pl.lon).toFixed(3), name: String(pl.name || '').slice(0, 40) };
+  const same = old && old.place && old.place.lat === place.lat && old.place.lon === place.lon;
+  const rec = { v: 1, at: new Date().toISOString(), sub: { endpoint: sub.endpoint, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth } }, place,
+    periods: (Array.isArray(b.periods) ? b.periods : []).filter(k => PERIOD_KEYS.includes(k)), snap: same ? old.snap : null };
+  if (!rec.periods.length) rec.periods = ['am', 'pm', 'eve'];
+  if (!old) { const n = (await env.TTS.list({ prefix: 'w:', limit: MAX_SUBS + 1 })).keys.length; if (n >= MAX_SUBS) return res({ ok: false, why: 'full' }, 429); }
+  await env.TTS.put('w:' + id, JSON.stringify(rec), { expirationTtl: 400 * 86400 });
+  let test = null;
+  if (b.test) { const v = vapidOf(env); test = v ? await sendPush(rec.sub, { title: '🔔 모닝픽 비 알림이 켜졌어요', body: `${place.name || '선택한 장소'}에 어젯밤 예보에 없던 비가 생긴 날, 아침 6시 반쯤 알려 드릴게요.`, tag: 'mp-hello', url: '/' }, v, { ttl: 600, urgency: 'normal' }).catch(e => ({ ok: false, err: String(e) })) : { ok: false, why: 'no vapid' }; }
+  return res({ ok: true, test });
+}
+
+// evening: 내일 시간별 비 값을 저장 · morning: 저장한 값과 지금 예보 비교 → 새로 생긴 비만 알림
+async function pushCron(env, kind, onlyId) {
+  const v = vapidOf(env); if (!v) return { ok: false, why: 'no vapid' };
+  const keys = onlyId ? [{ name: 'w:' + onlyId }] : (await env.TTS.list({ prefix: 'w:', limit: MAX_SUBS })).keys;
+  const log = [];
+  for (const k of keys) {
+    const rec = await env.TTS.get(k.name, 'json'); if (!rec || !rec.place) continue;
+    const main = await getJSON(C.wxUrls(rec.place.lat, rec.place.lon, 2, 2).main);
+    if (!main || !main.hourly || !main.current) { log.push([k.name, 'no wx']); continue; }
+    const nowT = main.current.time, today = nowT.slice(0, 10), nowH = +nowT.slice(11, 13);
+    if (kind === 'evening') {
+      const d = new Date(today + 'T12:00Z'); d.setUTCDate(d.getUTCDate() + 1);
+      const date = d.toISOString().slice(0, 10), hrs = C.hourlyOf(main, date);
+      if (!hrs || Object.keys(hrs).length < 20) { log.push([k.name, 'short']); continue; }
+      rec.snap = { date, made: nowT, hrs };
+      await env.TTS.put(k.name, JSON.stringify(rec), { expirationTtl: 400 * 86400 });
+      log.push([k.name, 'snap ' + date]);
+      continue;
+    }
+    // morning
+    const snap = rec.snap;
+    if (!snap || snap.date !== today || snap.made.slice(0, 10) >= today || rec.sent === today) { log.push([k.name, 'skip']); continue; }
+    const ranges = C.PERIODS.filter(p => rec.periods.includes(p.k)).map(p => ({ h0: p.h[0], h1: p.h[1], label: p.label })).filter(r => r.h1 >= nowH);
+    const list = C.rainChange(snap.hrs, C.hourlyOf(main, today), ranges).map(c => ({ ...c, made: snap.made }));
+    const sum = C.rainChangeSum(list);
+    if (!sum) { log.push([k.name, 'no change']); continue; }
+    const r = await sendPush(rec.sub, { title: `☔ ${rec.place.name || '모닝픽'} · ${sum.tail}`, body: `${sum.head}\n${sum.items.join(', ')}`, tag: 'mp-rain-' + today, url: '/' }, v)
+      .catch(e => ({ ok: false, err: String(e) }));
+    if (r.gone) await env.TTS.delete(k.name);
+    else if (r.ok) { rec.sent = today; await env.TTS.put(k.name, JSON.stringify(rec), { expirationTtl: 400 * 86400 }); }
+    log.push([k.name, 'push ' + (r.status || r.err)]);
+  }
+  return { ok: true, kind, log };
 }

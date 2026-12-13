@@ -278,3 +278,80 @@ async function copyPlain(t, msg){
   if ('speechSynthesis' in window) speechSynthesis.addEventListener?.('voiceschanged', renderKoVoice);
   renderSiri();
 })();
+
+/* ---------------- 🔔 비 알림 (웹 푸시 · 켠 사람과 고른 장소만) ---------------- */
+const PUSH_KEY = (window.APP_CONFIG || {}).vapidPub || '';
+const pushOK = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const pushPlaceOf = () => { const L = S.loc; return L && MPCore.inKorea(L.lat, L.lon) ? {lat: +(+L.lat).toFixed(3), lon: +(+L.lon).toFixed(3), name: (L.golf ? '⛳ ' : '') + (L.name || '')} : null; };
+const keyBytes = k => Uint8Array.from(atob(k.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((k.length + 3) % 4)), c => c.charCodeAt(0));
+async function pushSend(sub, place, test){
+  const body = JSON.stringify({id: S.pushId, sub: sub.toJSON ? sub.toJSON() : sub, place, periods: S.periods, test});
+  const r = await fetch(`${BRIEF_API}/push`, {method: 'POST', headers: {'Content-Type': 'application/json'}, body});
+  const j = await r.json().catch(() => ({}));
+  if (r.ok) try { localStorage.setItem('outfit.pushSig', body.length + '|' + JSON.stringify([place, S.periods])); } catch(e){}
+  return {ok: r.ok, why: j.why};
+}
+function renderPush(){
+  const g = $('#pushGroup'); if (!g) return;
+  const show = !!(PUSH_KEY && BRIEF_API); g.hidden = $('#pushCard').hidden = !show; if (!show) return;
+  const no = $('#pushNo');
+  const why = !pushOK() ? (isIOS() && !standalone() ? '아이폰은 <b>홈 화면에 추가한 모닝픽</b>에서만 알림을 받을 수 있어요 (iOS 16.4 이상). 홈 화면 아이콘으로 열고 여기서 켜 주세요.' : '이 브라우저는 웹 알림을 지원하지 않아요.')
+    : Notification.permission === 'denied' ? '알림이 막혀 있어요. 기기 설정 → 알림 → 모닝픽(또는 브라우저)에서 허용해 주세요.' : '';
+  no.hidden = !why; no.innerHTML = why ? '⚠️ ' + why : '';
+  $('#pushSwitch').classList.toggle('on', !!S.push);
+  $('#pushBox').hidden = !S.push;
+  if (S.push){
+    $('#pushPlace').textContent = S.push.name || '선택한 장소';
+    $('#pushPeriods').textContent = PERIODS.filter(p => S.periods.includes(p.k)).map(p => `${p.label}(${p.t})`).join(' · ') || '아침·낮·저녁';
+    const here = pushPlaceOf(); $('#pushHere').hidden = !here || (here.lat === S.push.lat && here.lon === S.push.lon);
+  }
+}
+(function pushSetup(){
+  if (!$('#pushRow')) return;
+  $('#pushRow').onclick = async () => {
+    if (S.push){
+      S.push = null; save(); renderPush();
+      try { const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.getSubscription(); if (sub) await sub.unsubscribe(); } catch(e){}
+      if (S.pushId) fetch(`${BRIEF_API}/push?id=${S.pushId}`, {method: 'DELETE'}).catch(() => {});
+      try { localStorage.removeItem('outfit.pushSig'); } catch(e){}
+      return toast('껐어요 · 서버에 보관한 장소도 지웠어요');
+    }
+    if (!pushOK()) return renderPush(), toast(isIOS() && !standalone() ? '홈 화면에 추가한 모닝픽에서 켤 수 있어요' : '이 브라우저는 알림을 지원하지 않아요');
+    const place = pushPlaceOf();
+    if (!place) return toast('국내 장소를 먼저 골라 주세요 (날씨 화면 위 장소)');
+    if (!confirm(`'${place.name}'의 좌표를 모닝픽 서버에 보관하고, 어젯밤 예보에 없던 비가 생긴 아침에만 알림을 보낼게요. 켤까요?`)) return;
+    const perm = await Notification.requestPermission();
+    if (perm !== 'granted'){ renderPush(); return toast('알림을 허용해야 켤 수 있어요'); }
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: keyBytes(PUSH_KEY)});
+      if (!S.pushId){ const b = new Uint8Array(16); crypto.getRandomValues(b); S.pushId = [...b].map(x => x.toString(16).padStart(2, '0')).join(''); }
+      const r = await pushSend(sub, place, true);
+      if (!r.ok){ toast(r.why === 'full' ? '알림 받는 사람이 많아 지금은 켤 수 없어요' : '서버에 연결하지 못했어요 · 잠시 후 다시 눌러 주세요'); return; }
+      S.push = place; save(); renderPush(); toast('켰어요 · 확인 알림을 하나 보냈어요');
+      track('push/on', '비 알림 켜기');
+    } catch(e){ toast('알림을 켜지 못했어요 · ' + (e && e.name || '')); }
+  };
+  $('#pushHere').onclick = async () => {
+    const place = pushPlaceOf(); if (!place || !S.push) return;
+    try {
+      const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
+      if (!sub) throw 0;
+      if ((await pushSend(sub, place, false)).ok){ S.push = place; save(); renderPush(); toast(`알림 장소를 '${place.name}'(으)로 바꿨어요`); }
+      else toast('서버에 연결하지 못했어요');
+    } catch(e){ S.push = null; save(); renderPush(); toast('알림 구독이 끊겨 있어요 · 다시 켜 주세요'); }
+  };
+  renderPush(); pushResync();
+})();
+// 앱을 열 때·설정이 바뀔 때: 구독이 살아 있는지 확인하고, 장소·시간대가 바뀌었으면 서버에 다시 알려요 (바뀐 게 없으면 안 보내요)
+function pushResync(){
+  if (!S.push || !pushOK() || !BRIEF_API) return;
+  navigator.serviceWorker.ready.then(reg => reg.pushManager.getSubscription()).then(sub => {
+    if (!sub){ S.push = null; save(); renderPush(); return; }
+    const sig = JSON.stringify([S.push, S.periods]);
+    let old = ''; try { old = (localStorage.getItem('outfit.pushSig') || '').split('|').slice(1).join('|'); } catch(e){}
+    if (old !== sig) pushSend(sub, S.push, false).catch(() => {});
+  }).catch(() => {});
+}

@@ -10,3 +10,11 @@ binding = "AI"
 [[kv_namespaces]]
 binding = "TTS"
 id = "75ba81cab6174214be5308d89f8eb1ff"
+
+# 🔔 비 알림: 밤 9시(한국) 내일 예보 저장 → 아침 6시 30분 비교 (UTC 기준)
+[triggers]
+crons = ["0 12 * * *", "30 21 * * *"]
+
+[vars]
+# 웹 푸시 공개키 (비밀키는 wrangler secret VAPID_JWK, 보관: ~/.config/morningpick/vapid.json)
+VAPID_PUB = "BFTFgD3vP7HfTpcvGRBpaDXordcrifdWkS1_jjqEYawa9C_kGJ_UwCJkWwI0Ci-GlW7geO2-_T-TeXbyUoirmQA"
