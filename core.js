@@ -594,6 +594,7 @@ function briefWeather(place){
   const vs = info.vsPrev;
   if (vs != null) out.push(say(vs <= -2 ? PH.yday.colder : vs >= 2 ? PH.yday.warmer : PH.yday.same, 'yd', {n: Math.abs(vs), pv: info.prevLabel}));
   const umb = mode.when ? (sportAlert(info, mode) || umbrellaAlert(info, mode)) : umbrellaAlert(info, mode);
+  const chg = rainChangeText(rainChangeToday(mode)); if (chg) out.push(chg);
   if (umb) out.push(umb.html);
   out.push(...golfBriefLines());
   if (P){
@@ -675,6 +676,68 @@ function briefDaily(D){
   return {a, b, c};
 }
 // opt: {news, market, daily, place} → {segs, place}
+/* ================== 어젯밤 예보 대비 달라진 비 (앱·나중에 푸시 서버 공용) ================== */
+// 우산 단계: 0 = 필요 없음, 1 = 애매(접는 우산), 2 = 필요 — umbrellaAlert()와 같은 기준
+// 0 → 2 로 바뀐 경우만 알려요 (확률이 경계에서 조금 오르내리는 건 무시)
+function umbLevel(o){
+  if (o.snow >= 0.5 || o.mm >= 1 || o.p >= 60) return 2;
+  if (o.mm >= 0.1 || o.p >= 40) return 1;
+  return 0;
+}
+// prev, cur: {시각(0~23): {mm, p, snow}} — 같은 장소·같은 날짜의 시간별 값
+// ranges: [{h0, h1, label}] — 비교할 시간대(양 끝 포함)
+// 반환: 우산이 새로 필요해진 시간대 목록. 어느 한쪽이라도 값이 빠진 시간대는 비교하지 않아요
+function rainChange(prev, cur, ranges){
+  const out = [];
+  for (const r of ranges){
+    const a = [], b = [];
+    let gap = false;
+    for (let h = r.h0; h <= r.h1; h++){
+      const x = prev && prev[h], y = cur && cur[h];
+      if (!x || !y || x.mm == null || y.mm == null || x.p == null || y.p == null){ gap = true; break; }
+      a.push(x); b.push(y);
+    }
+    if (gap || !a.length) continue;
+    const sum = (arr, k) => arr.reduce((s, v) => s + (v[k] || 0), 0);
+    const mx = (arr, k) => Math.max(...arr.map(v => v[k] || 0));
+    const pa = {mm: sum(a, 'mm'), p: mx(a, 'p'), snow: sum(a, 'snow')};
+    const pb = {mm: sum(b, 'mm'), p: mx(b, 'p'), snow: sum(b, 'snow')};
+    if (umbLevel(pa) === 0 && umbLevel(pb) === 2)
+      out.push({...r, prev: pa, cur: pb, hours: b.map((v, k) => v.mm >= 0.1 ? r.h0 + k : null).filter(v => v != null)});
+  }
+  return out;
+}
+// 날씨 원본(open-meteo hourly)에서 한 날짜의 {시각: {mm, p, snow}} 꺼내기
+function hourlyOf(main, date){
+  const h = main && main.hourly; if (!h) return null;
+  const o = {};
+  h.time.forEach((t, k) => { if (t.slice(0, 10) === date) o[+t.slice(11, 13)] = {mm: h.precipitation[k], p: h.precipitation_probability[k], snow: h.snowfall ? h.snowfall[k] : 0}; });
+  return o;
+}
+// 오늘 화면·브리핑용: 지금 보는 장소의 어젯밤 스냅샷과 비교 (S.wxSnap이 있는 앱에서만 동작)
+function rainChangeToday(mode = cur()){
+  const W = wx(); if (!W || !S.wxSnap || !S.loc) return [];
+  const snap = S.wxSnap[`${locKey(S.loc)}|${W.today}`];
+  if (!snap || snap.date !== W.today || snap.made.slice(0, 10) >= W.today) return []; // 전날 만든 것만
+  const nowH = +W.nowT.slice(11, 13);
+  const ranges = (periodic(mode) ? PS().map(p => ({h0: p.h[0], h1: p.h[1], label: p.label})) : [{h0: hoursOf(mode)[0], h1: hoursOf(mode)[1], label: WHEN[whenOf(mode)].label}])
+    .filter(r => r.h1 >= nowH);   // 이미 지난 시간대는 빼요
+  return rainChange(snap.hrs, hourlyOf(S.wx.main, W.today), ranges).map(c => ({...c, made: snap.made}));
+}
+// 여러 시간대를 한 덩어리로: {head, items[]} — 화면은 목록, 브리핑은 한 문장
+function rainChangeSum(list){
+  if (!list.length) return null;
+  const mh = +list[0].made.slice(11, 13);
+  const items = list.map(c => {
+    const what = c.cur.snow >= 0.5 ? `눈 ${r1(c.cur.snow)}cm` : c.cur.mm >= 0.1 ? `비 ${r1(c.cur.mm)}mm` : `비 올 확률 ${c.cur.p}%`;
+    const span = c.hours.length ? fmtRange(c.hours[0], c.hours[c.hours.length - 1] + 1) : fmtRange(c.h0, c.h1 + 1);
+    return `${c.label} ${span} ${what}`;
+  });
+  const snow = list.some(c => c.cur.snow >= 0.5);
+  return {head: `어제 ${fmtHour(mh)} 예보에는 없던 ${snow ? '눈·비' : '비'}가 생겼어요`, items, tail: snow ? '우산과 미끄럽지 않은 신발 챙기기' : '우산 챙기기'};
+}
+const rainChangeText = list => { const r = rainChangeSum(list); return r ? `${r.head} · ${r.items.join(', ')} · ${r.tail}` : ''; };
+
 /* ================== 골프 라운딩 (앱·시리 브리핑 공용, DOM 없음) ================== */
 // 저장한 장소가 골프장이면 S.loc.golf = {en, holes, type} 이 있어요
 const GOLF_ROUND_H = holes => holes && holes <= 9 ? 2.5 : 5;   // 국내 18홀은 그늘집 포함 약 5시간
@@ -823,4 +886,4 @@ function briefParts(br){
   return {a: j('a', '\n'), b: j('b', ' '), c: j('c', '\n')};
 }
 
-window.MPCore = {setNow: f => { NOWFN = f || (() => new Date()); }, buildModes, golfDay, buildBrief, briefParts, speakable, nearestKR, inKorea, wxUrls, MODE};
+window.MPCore = {setNow: f => { NOWFN = f || (() => new Date()); }, buildModes, golfDay, rainChange, hourlyOf, buildBrief, briefParts, speakable, nearestKR, inKorea, wxUrls, MODE};

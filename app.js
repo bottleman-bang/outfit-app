@@ -10,7 +10,7 @@
   try {
     const d = JSON.parse(localStorage.getItem('outfit.v1') || 'null');
     if (d && ((d.records || []).length || (d.places || []).length)){
-      delete d.wx; delete d.wxc; delete d.pinged;
+      delete d.wx; delete d.wxc; delete d.wxSnap; delete d.pinged;
       payload = '#import=' + btoa(unescape(encodeURIComponent(JSON.stringify(d))));
     }
   } catch(e){}
@@ -92,7 +92,7 @@ function load(){
   s.talkLv ||= 'mid'; s.voice ||= 'us'; s.slow ??= false; // Daily Up
   s.periods = (s.periods || ['am','pm','eve']).filter(k => ['dawn','am','pm','eve','night'].includes(k)); if (!s.periods.length) s.periods = ['am','pm','eve'];
   // 위치: 현재 위치(gps) + 저장 지역(places), 날씨는 지역별로 저장
-  s.places ||= []; s.wxc ||= {};
+  s.places ||= []; s.wxc ||= {}; s.wxSnap ||= {}; // wxSnap: 전날 저녁에 본 다음 날 예보 (예보 변화 비교용)
   if (!s.locSel){
     if (s.loc && !s.loc.gps){ const p = {id:'p1', name:s.loc.name, full:s.loc.full || s.loc.name, lat:s.loc.lat, lon:s.loc.lon}; s.places = [p]; s.locSel = 'p1'; }
     else { if (s.loc) s.gps = {lat:s.loc.lat, lon:s.loc.lon, name:s.loc.name, full:s.loc.name}; s.locSel = 'gps'; }
@@ -169,12 +169,25 @@ async function fetchWeather(){
   if (m.status === 'fulfilled'){
     const w = {main: m.value, models: e.status === 'fulfilled' ? e.value : null, aq: q.status === 'fulfilled' ? q.value : null, at: Date.now()};
     S.wxc[locKey(L)] = w;
+    snapEvening(L, w.main);
     if (locKey(S.loc) === locKey(L)){ S.wx = w; WXC = null; }
     save();
   } else toast(S.wx ? '오프라인이에요 · 마지막 날씨를 보여줘요' : '날씨를 불러오지 못했어요');
   render();
 }
 
+
+// 저녁(현지 18시 이후)에 받은 예보에서 '내일' 시간별 비 값을 장소별로 보관해요.
+// 아침 새로고침은 덮어쓰지 않고, 같은 저녁에 다시 받으면 더 최신 값으로 바꿔요.
+function snapEvening(L, main){
+  const now = main.current && main.current.time; if (!now) return;
+  const today = now.slice(0, 10), td = new Date(today + 'T12:00'); td.setDate(td.getDate() + 1);
+  for (const k in S.wxSnap) if (S.wxSnap[k].date < today) delete S.wxSnap[k];   // 지난 날짜 정리
+  if (+now.slice(11, 13) < 18) return;
+  const date = ymd(td), hrs = hourlyOf(main, date);
+  if (!hrs || Object.keys(hrs).length < 24) return;
+  S.wxSnap[`${locKey(L)}|${date}`] = {date, made: now, hrs};
+}
 
 /* ================== 렌더: 오늘 ================== */
 let day = 0, variant = 0, shown = null, shownTemp = null, period = null;
@@ -255,7 +268,11 @@ function render(){
       ${wxIcon(inf.sky.kind, 34)}<b>${inf.base}°</b>
       <span class="px">${inf.mm >= 0.1 ? '💧' + r1(inf.mm) + 'mm' : inf.p >= 40 ? '💧' + inf.p + '%' : ''}${inf.w >= 5 ? ' 💨' + Math.round(inf.w) : ''}&nbsp;</span></button>`).join('');
   const umb = mode.when ? (sportAlert(info, mode) || umbrellaAlert(info, mode)) : umbrellaAlert(info, mode);
-  const umbHTML = umb ? `<div class="umb lv${umb.lv}">${umb.html}</div>` : '';
+  const chg = day === 0 ? rainChangeToday(mode) : [];
+  const cs = rainChangeSum(chg);
+  const umbHTML = (cs ? `<div class="umb lv3 fchg"><b>🔔 ${esc(cs.head)}</b>${cs.items.map(t => `<div>· ${esc(t)}</div>`).join('')}<div>☂️ ${esc(cs.tail)}</div></div>` : '') +
+    (umb ? `<div class="umb lv${umb.lv}">${umb.html}</div>` : '');
+  if (chg.length) trackDaily('forecast-change/shown', '예보 변화 표시');
   if (P){
     const pb = periodBriefing(info, infos, mode);
     $('#brief').innerHTML = umbHTML + `<div class="headline">${pb.headline}</div>` +
@@ -798,6 +815,7 @@ function selectLoc(sel){
   S.wx = S.loc ? S.wxc[locKey(S.loc)] || null : null; WXC = null; renderDays.done = false;
   const keep = new Set([S.gps, ...S.places].filter(Boolean).map(locKey));
   for (const k in S.wxc) if (!keep.has(k)) delete S.wxc[k];
+  for (const k in S.wxSnap) if (!keep.has(k.split('|')[0])) delete S.wxSnap[k];
   save(); render(); renderSaved();
   if (!S.loc) useGPS(); else if (stale()) fetchWeather();
 }

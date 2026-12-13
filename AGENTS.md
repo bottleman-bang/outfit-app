@@ -43,6 +43,11 @@ AI 코딩 도구(Codex, Claude Code 등)와 사람이 함께 읽는 문서예요
 - 계산은 `core.js`의 `golfDay()`(티타임별 점수·추천 티타임), `golfInsight()`(비거리·클럽·서리·낙뢰·그린), `golfOutfit()` 한 곳에서 해요. 브리핑(시리 포함)에도 `golfBriefLines()`로 한두 문장이 들어가요 → core.js를 바꾸면 Worker도 다시 배포해요.
 - 라운딩 지수: 시간별 점수(비·낙뢰·눈 > 바람·돌풍 > 체감온도 14~26° 밖 > 안개·초미세먼지)의 평균 70% + 최저 30%. 18홀은 그늘집 포함 5시간, 9홀은 2.5시간.
 
+## 🔔 예보 변화 (어젯밤 예보 대비)
+- 저녁(현지 18시 이후)에 날씨를 받으면 '내일' 시간별 비·눈 값을 `S.wxSnap["좌표|날짜"]`에 저장해요(`app.js`의 `snapEvening`). 아침 새로고침은 덮어쓰지 않아요.
+- 판단은 `core.js`의 `rainChange(prev, cur, ranges)` 순수 함수(전역 상태 없음, `MPCore`로 노출 → 나중에 Worker 푸시에서 재사용). 우산 단계 0(필요 없음) → 2(필요)로 바뀐 시간대만 알려요. 값이 빠진 시간대·다른 장소·전날 기록 없음은 비교하지 않아요.
+- 오늘 화면의 우산 알림 위에 한 상자로, 브리핑에는 한 문장으로 나와요. 이미 지난 시간대는 빼요.
+
 ## 서버: Cloudflare Worker `morningpick-tts` (`tts-worker/`)
 - 주소: https://morningpick-tts.morningpick.workers.dev · 배포: `cd tts-worker && npx wrangler@4 deploy`
 - `prelude.js`가 `window = globalThis`로 맞춘 뒤 앱의 `concepts·phrases·regions·core.js`를 그대로 묶어 써요.
@@ -81,8 +86,10 @@ AI 코딩 도구(Codex, Claude Code 등)와 사람이 함께 읽는 문서예요
 - 한국어 목소리 자동 선택·고르기 추가
 
 - (2026-12) ⛳ 골프장 검색·라운딩 카드 추가 (`golf.js`, `golfdb.js`, `core.js`의 골프 계산)
+- (2026-12) 🔔 어젯밤 예보 대비 새로 생긴 비 알려주기 (GPT와 토론한 로드맵 1단계)
 
 ## 남은 아이디어
+- 로드맵(GPT 토론 합의): 2단계 골프 예약 저장·`.ics`, 주말 나들이 시간, 원/달러 '우리 집 지갑' 한 줄 → 3단계 동의한 장소에만 조건부 웹 푸시(Worker cron, 1단계 판단 함수 재사용)
 - 더 자연스러운 한국어 AI 음성: **Supertonic 3**(슈퍼톤 공개 모델, 폰 안에서 실행, 약 400MB, OpenRAIL 라이선스)을 '고품질 목소리 내려받기'로 넣는 방안. 샘플 테스트를 아직 못 했어요(보안 정책으로 실행이 막힘).
 - Gemini 음성: 무료 한도가 계정마다 다르고 적어요. 키는 사용자가 직접 `wrangler secret put`으로 넣어야 해요.
 - 안드로이드 음성 비서는 무료 공식 방법이 없어서, 홈 화면 아이콘을 길게 눌러 나오는 '오늘의 브리핑'으로 대신해요.
