@@ -92,7 +92,7 @@ function load(){
   s.talkLv ||= 'mid'; s.voice ||= 'us'; s.slow ??= false; // Daily Up
   s.periods = (s.periods || ['am','pm','eve']).filter(k => ['dawn','am','pm','eve','night'].includes(k)); if (!s.periods.length) s.periods = ['am','pm','eve'];
   // 위치: 현재 위치(gps) + 저장 지역(places), 날씨는 지역별로 저장
-  s.places ||= []; s.wxc ||= {}; s.wxSnap ||= {}; // wxSnap: 전날 저녁에 본 다음 날 예보 (예보 변화 비교용)
+  s.places ||= []; s.wxc ||= {}; s.wxSnap ||= {}; s.golfBook ||= []; // wxSnap: 전날 저녁에 본 다음 날 예보 (예보 변화 비교용)
   if (!s.locSel){
     if (s.loc && !s.loc.gps){ const p = {id:'p1', name:s.loc.name, full:s.loc.full || s.loc.name, lat:s.loc.lat, lon:s.loc.lon}; s.places = [p]; s.locSel = 'p1'; }
     else { if (s.loc) s.gps = {lat:s.loc.lat, lon:s.loc.lon, name:s.loc.name, full:s.loc.name}; s.locSel = 'gps'; }
@@ -227,7 +227,7 @@ function render(){
     $('#days').innerHTML = ''; $('#heroDate').textContent = '';
     $('#bigTemp').innerHTML = '–°'; $('#heroIcon').innerHTML = wxIcon('partly-day', 84); $('#skyLabel').textContent = '';
     $('#heroSub').textContent = S.loc ? '날씨를 불러오는 중이에요' : '위에서 위치를 설정해 주세요';
-    $('#brief').innerHTML = ''; $('#recCard').hidden = true; $('#fcCard').hidden = true; $('#golfCard').hidden = true;
+    $('#brief').innerHTML = ''; $('#recCard').hidden = true; $('#fcCard').hidden = true; $('#golfCard').hidden = true; renderGolfBooks();
     renderRate(); renderInstall(); return;
   }
   renderDays(W);
@@ -328,7 +328,7 @@ function render(){
   $('#recActions').hidden = !isToday(info);
   $('#woreBtn').innerHTML = P ? `👍 ${PP[period].label} 차림대로 입었어요` : '👍 이대로 입었어요';
 
-  renderGolf();
+  renderGolf(); renderGolfBooks();
   renderLife(info, mode);
   renderForecast(W, info);
   renderRate(); renderInstall();

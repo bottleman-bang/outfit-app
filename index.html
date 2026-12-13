@@ -885,6 +885,17 @@ button{transition:background-color .15s ease-out,border-color .15s ease-out,tran
 .glinks{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
 .glink{display:flex;align-items:center;justify-content:center;gap:4px;min-height:44px;border-radius:14px;background:var(--soft);font-size:14px;font-weight:700;color:var(--ink);text-decoration:none}
 .glink:active,.gtee:active,.gday:active{transform:scale(.97)}
+.gbook{display:block;width:100%;margin-top:10px;padding:12px 14px;border-radius:14px;border:1.5px dashed color-mix(in srgb,var(--turf-ink) 40%,transparent);color:var(--turf-ink);font-weight:800;font-size:14.5px;text-align:left;min-height:44px}
+.gbook small{font-weight:600;color:var(--sub)}
+.gbook-on{display:block;font-size:12.5px;font-weight:800;color:#fff;background:var(--g5);border-radius:8px;padding:4px 8px;margin-bottom:6px;text-align:left;line-height:1.4}
+.gbooks{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.gbk{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--turf);border-radius:18px;padding:12px 14px;min-height:56px}
+.gbk-d{flex:none;min-width:44px;text-align:center;font-weight:900;font-size:15px;color:#fff;background:var(--g5);border-radius:10px;padding:6px 6px}
+.gbk-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.gbk-t b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--turf-ink)}
+.gbk-t span{font-size:12.5px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gbk-go{flex:none;font-size:12.5px;font-weight:800;color:var(--turf-ink)}
+.btn.gbics{width:100%;margin-bottom:10px;background:var(--turf);color:var(--turf-ink)}
 @media (prefers-reduced-motion: reduce){
   *,*::before,*::after{transition-duration:.01s !important}
   .sheet,.toast,.tip,.ptr{transition-property:opacity !important}
@@ -904,6 +915,7 @@ button{transition:background-color .15s ease-out,border-color .15s ease-out,tran
     <div class="hscroll-row" id="days"></div>
 
     <div class="cols"><div class="col">
+    <div class="gbooks" id="golfBooks" hidden aria-label="다가오는 라운딩"></div>
     <section class="card golf" id="golfCard" hidden aria-label="골프 라운딩 날씨"></section>
     <section class="hero" id="hero">
       <div class="hero-head">
@@ -1158,6 +1170,22 @@ button{transition:background-color .15s ease-out,border-color .15s ease-out,tran
   </div>
   <div class="why">0~2살은 아기 기준(어른보다 한 겹 더), 3살부터는 어린이 기준으로 시작해서 기록이 쌓일수록 아이에게 맞춰져요.</div>
   <div class="actions"><button class="btn" id="kidDel" hidden style="flex:.4;color:#C9705A">삭제</button><button class="btn primary" id="kidSave">저장하기</button></div>
+</div></div>
+
+<!-- 골프 예약 시트 -->
+<div class="sheet" id="golfBookSheet"><div class="grab"></div><div class="wrap">
+  <h3 id="gbTitle">라운딩 예약 저장</h3>
+  <div class="field">
+    <label>날짜<input type="date" id="gbDate"></label>
+    <label>티오프 시각<input type="time" id="gbTime" step="60"></label>
+  </div>
+  <div class="cat"><div class="cat-title">홀</div>
+    <div class="seg" style="--n:4" id="gbHoles"><button data-h="9">9홀</button><button data-h="18">18홀</button><button data-h="27">27홀</button><button data-h="36">36홀</button></div>
+  </div>
+  <div class="field"><label>메모 (동반자·카트 등, 선택)<input type="text" id="gbMemo" maxlength="80" placeholder="예: 김프로·박사장, 카트 2대"></label></div>
+  <button class="btn gbics" id="gbIcs">📅 캘린더에 추가 (.ics)</button>
+  <div class="actions"><button class="btn" id="gbDel" hidden style="flex:.4;color:#C9705A">삭제</button><button class="btn primary" id="gbSave">저장하기</button></div>
+  <div class="why" style="padding:8px 4px 0">예약은 이 폰에만 저장돼요. 캘린더 파일에는 저장할 때의 예보가 메모로 들어가요(자동으로 바뀌지는 않아요).</div>
 </div></div>
 
 <!-- 위치 시트 -->

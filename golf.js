@@ -93,12 +93,14 @@ function golfRing(score, size = 88){
       stroke-dasharray="${(c * score / 100).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 ${size / 2} ${size / 2})"/></svg>`;
 }
 const wRange = (a, b) => Math.round(a) === Math.round(b) ? `${Math.round(a)}` : `${Math.round(a)}~${Math.round(b)}`;
+const teeLabel = t => Number.isInteger(t) ? `${t}시` : hh(t);
 const hh = h => { const H = Math.floor(h), M = Math.round((h - H) * 60); return `${H}:${String(M).padStart(2, '0')}`; };
 
 function renderGolf(){
   const el = document.getElementById('golfCard'), L = S.loc;
   if (!L || !L.golf){ el.hidden = true; return; }
-  const g = golfDay(day, golfTee[(wx() || {}).D?.[day]?.date]);
+  const date0 = (wx() || {}).D?.[day]?.date, bk = date0 && golfBookFor(L, date0);
+  const g = golfDay(day, golfTee[date0] ?? (bk ? bookHour(bk) : null), bk ? bk.holes : undefined);
   if (!g){ el.hidden = true; return; }
   el.hidden = false;
   const r = g.sel, [lv, gl] = GOLF_GRADE(r.score), best = g.best, G = L.golf;
@@ -117,7 +119,7 @@ function renderGolf(){
       <i class="gtb" style="background:${GOLF_COLORS[l]}"></i></div>`; }).join('');
   const teeChips = g.tees.map(t => { const [l] = GOLF_GRADE(t.score);
     return `<button class="gtee ${t.tee === r.tee ? 'on' : ''} ${t.past ? 'past' : ''}" data-tee="${t.tee}" aria-pressed="${t.tee === r.tee}">
-      <span class="gtt">${t.tee}시</span><span class="gts" style="--c:${GOLF_COLORS[l]}">${t.score}</span>${t.tee === best.tee ? '<span class="gbest">추천</span>' : ''}${t.dark ? '<span class="gdark">🌙</span>' : ''}</button>`; }).join('');
+      <span class="gtt">${teeLabel(t.tee)}</span><span class="gts" style="--c:${GOLF_COLORS[l]}">${t.score}</span>${t.tee === best.tee ? '<span class="gbest">추천</span>' : ''}${t.dark ? '<span class="gdark">🌙</span>' : ''}</button>`; }).join('');
   const meta = [G.holes ? `${G.holes}홀` : '', G.type, g.elev != null && g.elev >= 150 ? `해발 ${Math.round(g.elev)}m` : ''].filter(Boolean).join(' · ');
   const q = encodeURIComponent(L.name);
   el.innerHTML = `
@@ -128,12 +130,14 @@ function renderGolf(){
     <div class="gscore">
       <div class="gring-w">${golfRing(r.score)}<div class="gnum"><b>${r.score}</b><span>${gl}</span></div></div>
       <div class="gsum">
-        <div class="gsum-t">${dayWord} ${r.tee}시 티오프 <small>${g.holes <= 9 ? '9홀' : '18홀'} · ${hh(r.end)}쯤 끝나요</small></div>
+        ${bk ? `<button class="gbook-on" id="golfBookEdit">📅 예약 ${esc(bk.time)} · ${bk.holes}홀${bk.memo ? ' · ' + esc(bk.memo) : ''}${bk.score0 != null && bk.score0 !== r.score && bookHour(bk) === r.tee ? ` · 저장할 때 ${bk.score0}점 → 지금 ${r.score}점` : ''}</button>` : ''}
+        <div class="gsum-t">${dayWord} ${teeLabel(r.tee)} 티오프 <small>${g.holes <= 9 ? '9홀' : '18홀'} · ${hh(r.end)}쯤 끝나요</small></div>
         <div class="gsum-s">${esc(reason)}</div>
         <div class="gstats"><span>체감 <b>${g.A}°</b></span><span>바람 <b>${wRange(g.wAvg, g.wMax)}</b>m/s</span><span>${g.mm >= 0.1 ? `비 <b>${r1(g.mm)}</b>mm` : `강수 <b>${g.pMax}</b>%`}</span></div>
         ${best.tee !== r.tee ? `<button class="gjump" data-tee="${best.tee}">⭐ ${best.tee}시 티오프가 더 좋아요 (${best.score}점)</button>` : ''}
       </div>
     </div>
+    ${bk ? '' : `<button class="gbook" id="golfBookNew">📅 이 날 라운딩 예약 저장 <small>· 캘린더에도 넣을 수 있어요</small></button>`}
     <div class="gsec">티타임별 라운딩 지수</div>
     <div class="gtees hscroll-row" id="golfTees">${teeChips}</div>
     <div class="gsun">🌅 일출 ${hh(g.sunrise)} · 🌇 일몰 ${hh(g.sunset)} · 마지막 ${g.holes <= 9 ? '9홀' : '18홀'} 티오프 약 ${g.lastTee}시</div>
@@ -159,9 +163,10 @@ function renderGolf(){
 }
 
 function golfShareText(){
-  const L = S.loc, g = golfDay(day, golfTee[(wx() || {}).D?.[day]?.date]); if (!g) return '';
+  const L = S.loc, date0 = (wx() || {}).D?.[day]?.date, bk = date0 && golfBookFor(L, date0);
+  const g = golfDay(day, golfTee[date0] ?? (bk ? bookHour(bk) : null), bk ? bk.holes : undefined); if (!g) return '';
   const r = g.sel, dt = new Date(g.date + 'T00:00'), [, gl] = GOLF_GRADE(r.score);
-  const lines = [`⛳ ${L.name} ${dt.getMonth() + 1}/${dt.getDate()}(${WD[dt.getDay()]}) ${r.tee}시 티오프`,
+  const lines = [`⛳ ${L.name} ${dt.getMonth() + 1}/${dt.getDate()}(${WD[dt.getDay()]}) ${teeLabel(r.tee)} 티오프`,
     `라운딩 지수 ${r.score}점 (${gl}) · 체감 ${g.A}° · 바람 ${wRange(g.wAvg, g.wMax)}m/s · ${g.mm >= 0.1 ? `비 ${r1(g.mm)}mm` : `강수확률 ${g.pMax}%`}`,
     r.hs.filter((_, k) => k % 2 === 0).map(x => `${x.hour}시 ${Math.round(x.a)}° ${x.mm >= 0.1 ? '☔' : x.p >= 40 ? '🌂' : ''}💨${Math.round(x.w)}`).join(' / '),
     ...g.tips.filter(t => t[2] >= 1).slice(0, 3).map(t => `${t[0]} ${t[1]}`),
@@ -180,7 +185,131 @@ document.getElementById('golfCard').addEventListener('click', async e => {
     try { await navigator.clipboard.writeText(text); toast('라운딩 날씨를 복사했어요 · 단톡방에 붙여 넣어요'); } catch(err){ toast('복사하지 못했어요'); }
     return;
   }
+  if (e.target.closest('#golfBookNew')) return openGolfBook(null);
+  if (e.target.closest('#golfBookEdit')){ const W = wx(); return openGolfBook(golfBookFor(S.loc, W.D[day].date)); }
   if (e.target.closest('#golfCopy')){
     try { await navigator.clipboard.writeText(S.loc.full || S.loc.name); toast('주소를 복사했어요'); } catch(err){ toast('복사하지 못했어요'); }
   }
 });
+
+/* ---- 라운딩 예약: 저장 · 캘린더(.ics) · 다가오는 라운딩 ---- */
+// S.golfBook = [{id, name, en, lat, lon, holes, golf, date:'YYYY-MM-DD', time:'HH:MM', memo, score0, at}]
+const bookKey = b => `${(+b.lat).toFixed(3)},${(+b.lon).toFixed(3)}`;
+const bookHour = b => +b.time.slice(0, 2) + +b.time.slice(3, 5) / 60;
+function golfBookFor(L, date){ return (S.golfBook || []).find(b => b.date === date && bookKey(b) === locKey(L)); }
+function golfBooksAhead(days = 14){
+  const t = todayStr(), lim = new Date(t + 'T12:00'); lim.setDate(lim.getDate() + days);
+  return (S.golfBook || []).filter(b => b.date >= t && b.date <= ymd(lim)).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+}
+function pruneGolfBook(){
+  const old = new Date(todayStr() + 'T12:00'); old.setDate(old.getDate() - 1);
+  S.golfBook = (S.golfBook || []).filter(b => b.date >= ymd(old));
+}
+let bookEdit = null;
+function openGolfBook(b){
+  const L = S.loc, W = wx(), date = W && W.D[day] ? W.D[day].date : todayStr();
+  const tee = golfTee[date] ?? (golfDay(day) || {best: {tee: 7}}).best.tee;
+  bookEdit = b ? {...b} : {id: null, name: L.name, addr: L.full, en: L.golf.en, lat: L.lat, lon: L.lon, golf: L.golf, holes: L.golf.holes && L.golf.holes <= 9 ? 9 : 18,
+    date, time: `${String(tee).padStart(2, '0')}:00`, memo: ''};
+  $('#gbTitle').textContent = `${b ? '예약 고치기' : '라운딩 예약 저장'} · ${bookEdit.name}`;
+  $('#gbDate').value = bookEdit.date; $('#gbTime').value = bookEdit.time; $('#gbMemo').value = bookEdit.memo || '';
+  $('#gbDate').min = todayStr();
+  renderGbHoles(); $('#gbDel').hidden = !b;
+  openSheet('#golfBookSheet');
+}
+function renderGbHoles(){ document.querySelectorAll('#gbHoles button').forEach(x => x.classList.toggle('on', +x.dataset.h === bookEdit.holes)); }
+document.getElementById('gbHoles').addEventListener('click', e => { const x = e.target.closest('button'); if (!x) return; bookEdit.holes = +x.dataset.h; renderGbHoles(); });
+document.getElementById('gbSave').addEventListener('click', () => {
+  const date = $('#gbDate').value, time = $('#gbTime').value;
+  if (!date || !/^\d\d:\d\d$/.test(time)){ toast('날짜와 티오프 시각을 넣어 주세요'); return; }
+  if (date < todayStr()){ toast('지난 날짜예요'); return; }
+  Object.assign(bookEdit, {date, time, memo: $('#gbMemo').value.trim().slice(0, 80)});
+  const W = wx(), i = W ? W.D.findIndex(d => d.date === date) : -1;
+  const isHere = locKey(S.loc) === bookKey(bookEdit);
+  if (isHere && i >= 0){ const g = golfDay(i, bookHour(bookEdit), bookEdit.holes); if (g) bookEdit.score0 = g.sel.score; }
+  const isNew = !bookEdit.id;
+  bookEdit.id ||= 'b' + Date.now().toString(36); bookEdit.at = Date.now();
+  S.golfBook = (S.golfBook || []).filter(b => b.id !== bookEdit.id && !(b.date === bookEdit.date && bookKey(b) === bookKey(bookEdit)));
+  S.golfBook.push(bookEdit); pruneGolfBook();
+  if (isHere && i >= 0){ delete golfTee[date]; day = i; }
+  save(); closeSheet(); render();
+  toast('라운딩 예약을 저장했어요 ⛳'); if (isNew) track('golf/book', '골프 예약 저장');
+});
+document.getElementById('gbDel').addEventListener('click', () => {
+  if (!confirm('이 라운딩 예약을 지울까요?')) return;
+  S.golfBook = (S.golfBook || []).filter(b => b.id !== bookEdit.id); delete golfTee[bookEdit.date];
+  save(); closeSheet(); render(); toast('예약을 지웠어요');
+});
+document.getElementById('gbIcs').addEventListener('click', () => {
+  const date = $('#gbDate').value, time = $('#gbTime').value;
+  if (!date || !time){ toast('날짜와 시각을 먼저 넣어 주세요'); return; }
+  downloadIcs({...bookEdit, date, time, memo: $('#gbMemo').value.trim()});
+});
+
+// iCalendar: 한국 시각(Asia/Seoul, 서머타임 없음) · 전날 저녁·2시간 전 알림
+function icsText(b){
+  const esc2 = s => String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+  const d = b.date.replace(/-/g, ''), [hh, mm] = b.time.split(':').map(Number);
+  const len = GOLF_ROUND_H(b.holes) * 60 * (b.holes > 18 ? b.holes / 18 : 1);
+  const end = new Date(`${b.date}T${b.time}:00`); end.setMinutes(end.getMinutes() + Math.round(len));
+  const z = n => String(n).padStart(2, '0'), loc = n => `${n.getFullYear()}${z(n.getMonth() + 1)}${z(n.getDate())}T${z(n.getHours())}${z(n.getMinutes())}00`;
+  const now = new Date(), stamp = `${now.getUTCFullYear()}${z(now.getUTCMonth() + 1)}${z(now.getUTCDate())}T${z(now.getUTCHours())}${z(now.getUTCMinutes())}${z(now.getUTCSeconds())}Z`;
+  let desc = `${b.holes}홀 라운딩${b.memo ? ' · ' + b.memo : ''}`;
+  const g = golfShareFor(b); if (g) desc += `\n\n${g}`;
+  desc += '\n\n날씨는 모닝픽에서 다시 확인해요: https://morningpick.pages.dev/';
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Morningpick//Golf//KO', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
+    'BEGIN:VTIMEZONE', 'TZID:Asia/Seoul', 'BEGIN:STANDARD', 'DTSTART:19700101T000000', 'TZOFFSETFROM:+0900', 'TZOFFSETTO:+0900', 'TZNAME:KST', 'END:STANDARD', 'END:VTIMEZONE',
+    'BEGIN:VEVENT', `UID:${b.id || 'mp-' + d + hh + mm}@morningpick.pages.dev`, `DTSTAMP:${stamp}`,
+    `DTSTART;TZID=Asia/Seoul:${d}T${z(hh)}${z(mm)}00`, `DTEND;TZID=Asia/Seoul:${loc(end)}`,
+    `SUMMARY:${esc2('⛳ ' + b.name + ' ' + b.time + ' 티오프')}`, `LOCATION:${esc2(b.name + (b.addr ? ', ' + b.addr : ''))}`,
+    `GEO:${(+b.lat).toFixed(5)};${(+b.lon).toFixed(5)}`, `DESCRIPTION:${esc2(desc)}`,
+    'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:내일 라운딩 · 모닝픽에서 날씨 확인', 'TRIGGER:-PT14H', 'END:VALARM',
+    'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:곧 티오프', 'TRIGGER:-PT2H', 'END:VALARM',
+    'END:VEVENT', 'END:VCALENDAR'];
+  // 75바이트 줄 접기 (UTF-8 글자 중간에서 자르지 않게)
+  const enc = new TextEncoder(), fold = l => { const out = []; let cur = '', n = 0;
+    for (const ch of l){ const w = enc.encode(ch).length; if (n + w > (out.length ? 74 : 75)){ out.push(cur); cur = ''; n = 0; } cur += ch; n += w; }
+    out.push(cur); return out.join('\r\n '); };
+  return lines.map(fold).join('\r\n') + '\r\n';
+}
+function golfShareFor(b){ // 지금 보는 골프장의 예보가 있으면 일정 메모에 한 줄 담아요
+  if (!S.loc || locKey(S.loc) !== bookKey(b)) return '';
+  const W = wx(), i = W ? W.D.findIndex(d => d.date === b.date) : -1; if (i < 0) return '';
+  const g = golfDay(i, bookHour(b), b.holes); if (!g) return '';
+  const now = new Date();
+  return `${now.getMonth() + 1}/${now.getDate()} 기준 예보: 라운딩 지수 ${g.sel.score}점 · 체감 ${g.A}° · 바람 ${Math.round(g.wMax)}m/s · ${g.mm >= 0.1 ? `비 ${r1(g.mm)}mm` : `강수확률 ${g.pMax}%`}`;
+}
+function downloadIcs(b){
+  const blob = new Blob([icsText(b)], {type: 'text/calendar;charset=utf-8'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `round-${b.date}.ics`;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+  toast('캘린더 파일을 열어 일정에 추가해요'); track('golf/ics', '골프 캘린더');
+}
+
+// 홈 맨 위: 다가오는 라운딩 (2주 안)
+function renderGolfBooks(){
+  const el = document.getElementById('golfBooks'); if (!el) return;
+  pruneGolfBook();
+  const list = golfBooksAhead(14).filter(b => !(S.loc && locKey(S.loc) === bookKey(b) && (wx() || {}).D?.[day]?.date === b.date));
+  if (!list.length){ el.hidden = true; return; }
+  el.hidden = false;
+  const t = new Date(todayStr() + 'T00:00');
+  el.innerHTML = list.slice(0, 3).map(b => { const dd = Math.round((new Date(b.date + 'T00:00') - t) / 864e5), dt = new Date(b.date + 'T00:00');
+    return `<button class="gbk" data-bid="${b.id}"><span class="gbk-d">${dd === 0 ? '오늘' : dd === 1 ? '내일' : 'D-' + dd}</span>
+      <span class="gbk-t"><b>⛳ ${esc(b.name)}</b><span>${dt.getMonth() + 1}/${dt.getDate()}(${WD[dt.getDay()]}) ${b.time} 티오프 · ${b.holes}홀${b.memo ? ' · ' + esc(b.memo) : ''}</span></span>
+      <span class="gbk-go">날씨 보기 ›</span></button>`; }).join('');
+}
+document.getElementById('golfBooks').addEventListener('click', e => {
+  const x = e.target.closest('[data-bid]'); if (!x) return;
+  const b = S.golfBook.find(y => y.id === x.dataset.bid); if (!b) return;
+  goToBook(b);
+});
+function goToBook(b){
+  let p = S.places.find(q => locKey(q) === bookKey(b));
+  if (!p){ addPlace({name: b.name, full: b.addr || b.name, lat: b.lat, lon: b.lon, golf: b.golf}); p = S.places.find(q => locKey(q) === bookKey(b)); if (!p) return; }
+  delete golfTee[b.date];
+  if (S.locSel !== p.id) selectLoc(p.id);
+  const W = wx(), i = W ? W.D.findIndex(d => d.date === b.date) : -1;
+  if (i >= 0) selectDay(i); else toast('예보는 16일 앞까지만 있어요 · 가까워지면 다시 확인해요');
+  document.getElementById('golfCard').scrollIntoView({behavior: 'smooth', block: 'start'});
+}

@@ -771,7 +771,7 @@ function golfDay(i, tee = null, holes = (S.loc && S.loc.golf && S.loc.golf.holes
   const first = Math.max(5, Math.ceil(sr - 0.25)), last = Math.min(20, Math.floor(ss - 1));
   const nowH = i === 0 ? +W.nowT.slice(11, 13) : -1;
   const roundOf = t => {
-    const hs = H.filter(x => x.hour >= t && x.hour < t + len);
+    const hs = H.filter(x => x.hour >= Math.floor(t) && x.hour < t + len);
     if (!hs.length) return null;
     const sc = hs.map(golfHourScore), vals = sc.map(x => x.s);
     const score = Math.round(avg(vals) * 0.7 + Math.min(...vals) * 0.3);
@@ -784,7 +784,9 @@ function golfDay(i, tee = null, holes = (S.loc && S.loc.golf && S.loc.golf.holes
   if (!tees.length) return null;
   const pool = tees.filter(r => !r.past && !r.dark);
   const best = (pool.length ? pool : tees).reduce((a, b) => b.score > a.score ? b : a);
-  const sel = (tee != null && tees.find(r => r.tee === tee)) || best;
+  let sel = tee != null && tees.find(r => r.tee === tee);
+  if (tee != null && !sel){ sel = roundOf(tee); if (sel){ sel.booked = true; tees.push(sel); tees.sort((a, b) => a.tee - b.tee); } } // 예약 시각(분 단위)도 그대로
+  sel ||= best;
   return {i, date: Dd.date, D: Dd, tees, best, sel, len, holes, sunrise: sr, sunset: ss,
     lastTee: Math.floor(ss - len), elev: S.wx && S.wx.main ? S.wx.main.elevation : null, ...golfInsight(sel, Dd, H, ss)};
 }
@@ -810,7 +812,7 @@ function golfInsight(r, Dd, H, ss){
   if (hs.some(x => (x.code === 45 || x.code === 48) && x.hour <= 10)) tips.push(['🌫️', '아침 안개 · 티샷 방향이 잘 안 보일 수 있어요. 첫 홀은 캐디 안내를 따라요', 2]);
   if (mm >= 0.5) tips.push(['☔', `라운딩 중 비 ${r1(mm)}mm · 레인웨어 상하, 장갑 여분 2~3개, 우산, 수건을 챙겨요`, 2]);
   else if (pMax >= 50) tips.push(['🌂', `비 가능성 ${pMax}% · 우산과 여분 장갑을 카트에 실어 둬요`, 1]);
-  if (wMax >= 3) tips.push(['💨', `바람 초속 ${Math.round(wAvg) === Math.round(wMax) ? Math.round(wMax) : `${Math.round(wAvg)}~${Math.round(wMax)}`}m${gMax >= 10 ? `, 돌풍 ${Math.round(gMax)}m` : ''} (${windName(dir)}) · 맞바람 홀은 ${clubs}클럽 길게, 뒷바람 홀은 ${clubs}클럽 짧게${gMax >= 10 ? '. 낮은 탄도로 치면 덜 흔들려요' : ''}`, wMax >= 8 ? 2 : 1]);
+  if (wMax >= 3) tips.push(['💨', `바람 초속 ${Math.round(wAvg) === Math.round(wMax) ? Math.round(wMax) : `${Math.round(wAvg)}~${Math.round(wMax)}`}m${gMax >= 10 ? `, 돌풍 ${Math.round(gMax)}m` : ''} (${windName(dir)}) · ${clubs ? `맞바람 홀은 ${clubs}클럽 길게, 뒷바람 홀은 ${clubs}클럽 짧게` : '평소 바람은 약해서 클럽은 그대로'}${gMax >= 10 ? `. ${clubs ? '' : '가끔 부는 '}돌풍에는 낮은 탄도로 치면 덜 흔들려요` : ''}`, wMax >= 8 ? 2 : 1]);
   if (Math.abs(carry) >= 3) tips.push(['🏌️', `드라이버 비거리 약 ${carry > 0 ? '+' : ''}${carry}m 예상 (${dElev >= 3 ? `해발 ${Math.round(elev)}m 공기가 옅어 더 날고, ` : ''}${Math.abs(dTemp) >= 2 ? `기온 ${Math.round(T)}°${dTemp < 0 ? '라 덜 날아요' : '라 잘 날아요'}` : '기온 영향은 작아요'})`, 0]);
   if (T <= 5) tips.push(['🔥', '공이 차가우면 덜 날아요. 주머니 핫팩에 공 2개를 번갈아 데워 써요', 1]);
   const rainBefore = H.filter(x => x.hour < r.tee && x.hour >= r.tee - 12).reduce((s, x) => s + x.mm, 0);
