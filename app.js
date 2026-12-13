@@ -214,7 +214,7 @@ function render(){
     $('#days').innerHTML = ''; $('#heroDate').textContent = '';
     $('#bigTemp').innerHTML = '–°'; $('#heroIcon').innerHTML = wxIcon('partly-day', 84); $('#skyLabel').textContent = '';
     $('#heroSub').textContent = S.loc ? '날씨를 불러오는 중이에요' : '위에서 위치를 설정해 주세요';
-    $('#brief').innerHTML = ''; $('#recCard').hidden = true; $('#fcCard').hidden = true;
+    $('#brief').innerHTML = ''; $('#recCard').hidden = true; $('#fcCard').hidden = true; $('#golfCard').hidden = true;
     renderRate(); renderInstall(); return;
   }
   renderDays(W);
@@ -311,6 +311,7 @@ function render(){
   $('#recActions').hidden = !isToday(info);
   $('#woreBtn').innerHTML = P ? `👍 ${PP[period].label} 차림대로 입었어요` : '👍 이대로 입었어요';
 
+  renderGolf();
   renderLife(info, mode);
   renderForecast(W, info);
   renderRate(); renderInstall();
@@ -742,21 +743,26 @@ function localSearch(q){
 let searchSeq = 0, RESULTS = [];
 function doSearch(q){
   const seq = ++searchSeq, hangul = /[가-힣]/.test(q);
-  const sec = {local: hangul ? localSearch(q) : [], road: hangul && q.length >= 2 ? null : [], world: null};
+  const sec = {golf: GOLF_IDX ? golfSearch(q) : null, local: hangul ? localSearch(q) : [], road: hangul && q.length >= 2 ? null : [], world: null};
   const draw = () => {
     if (seq !== searchSeq) return;
     RESULTS = []; let html = '';
-    const block = (title, list) => {
+    const block = (title, list, row) => {
       if (!list || !list.length) return;
       html += `<div class="sec-title">${title}</div>` + list.map(x => { RESULTS.push(x);
-        return `<button class="result ${x.group ? 'group' : ''} ${x.child ? 'child' : ''}" data-i="${RESULTS.length - 1}"><b>${esc(x.name)}</b><span>${esc(x.full)}</span></button>`; }).join('');
+        return row ? row(x, RESULTS.length - 1) : `<button class="result ${x.group ? 'group' : ''} ${x.child ? 'child' : ''}" data-i="${RESULTS.length - 1}"><b>${esc(x.name)}</b><span>${esc(x.full)}</span></button>`; }).join('');
     };
     const localFull = new Set(sec.local.map(x => x.full));
-    block('지역', sec.local); block('도로·장소', sec.road && sec.road.filter(x => !localFull.has(x.full))); block('해외', sec.world);
-    const loading = sec.road === null || sec.world === null;
+    const golfFirst = sec.golf && sec.golf.length && (!sec.local.length || /골프|cc|gc|golf|컨트리|클럽|club/i.test(q) || sec.golf.length >= sec.local.length || !hangul);
+    if (golfFirst) block('⛳ 골프장', sec.golf, golfRow);
+    block('지역', sec.local);
+    if (!golfFirst) block('⛳ 골프장', sec.golf, golfRow);
+    block('도로·장소', sec.road && sec.road.filter(x => !localFull.has(x.full))); block('해외', sec.world);
+    const loading = sec.road === null || sec.world === null || sec.golf === null;
     $('#locResults').innerHTML = html || `<div class="empty" style="padding:30px">${loading ? '찾는 중…' : '검색 결과가 없어요'}</div>`;
   };
   draw();
+  if (sec.golf === null) loadGolf().then(ix => { sec.golf = ix ? golfSearch(q) : []; draw(); });
   if (sec.road === null) kakaoSearch(q).then(r => r ?? osmSearch(q)).catch(() => []).then(r => { sec.road = r || []; draw(); });
   worldSearch(q).catch(() => []).then(r => { sec.world = r; draw(); });
 }
@@ -774,6 +780,7 @@ $('#locResults').addEventListener('click', e => {
 
 function addPlace(x){
   const p = {id: 'p' + Date.now().toString(36), name: x.name, full: x.full, lat: +(+x.lat).toFixed(3), lon: +(+x.lon).toFixed(3)};
+  if (x.golf) p.golf = x.golf;
   const same = S.places.find(q => locKey(q) === locKey(p));
   if (same) return selectLoc(same.id), closeLocSheet();
   if (S.places.length >= MAX_PLACES){
@@ -781,7 +788,7 @@ function addPlace(x){
     if (!confirm(`저장한 지역은 ${MAX_PLACES}곳까지예요. '${old.name}' 대신 '${p.name}'을(를) 넣을까요?`)) return;
     S.places = S.places.map(q => q.id === old.id ? p : q);
   } else S.places.push(p);
-  track('place/added', '지역 추가');
+  track(p.golf ? 'place/golf' : 'place/added', p.golf ? '골프장 추가' : '지역 추가');
   selectLoc(p.id); closeLocSheet();
 }
 function closeLocSheet(){ closeSheet(); $('#locSearch').value = ''; $('#locResults').innerHTML = ''; }
@@ -796,15 +803,25 @@ function selectLoc(sel){
 }
 function renderLocs(){
   $('#locs').innerHTML = [`<button class="loc ${S.locSel === 'gps' ? 'on' : ''}" data-l="gps">📍 ${esc(S.gps ? S.gps.name : '현재 위치')}</button>`,
-    ...S.places.map(p => `<button class="loc ${S.locSel === p.id ? 'on' : ''}" data-l="${p.id}">${esc(p.name)}</button>`),
+    ...S.places.map(p => `<button class="loc ${S.locSel === p.id ? 'on' : ''} ${p.golf ? 'golf' : ''}" data-l="${p.id}">${p.golf ? '⛳ ' : ''}${esc(p.name)}</button>`),
     S.places.length < MAX_PLACES ? '<button class="loc add" data-l="add" aria-label="지역 추가">＋</button>' : ''].join('');
 }
 function renderSaved(){
   $('#savedList').innerHTML = `<div class="sec-title">저장한 지역 (${S.places.length}/${MAX_PLACES})</div>` + (S.places.length ? S.places.map(p => `
-    <div class="saved"><div><b>${esc(p.name)}</b><span>${esc(p.full)}</span></div><button class="x" data-del="${p.id}" aria-label="삭제">✕</button></div>`).join('')
+    <div class="saved"><div><b>${p.golf ? '⛳ ' : ''}${esc(p.name)}</b><span>${esc(p.full)}</span></div><button class="x" data-del="${p.id}" aria-label="삭제">✕</button></div>`).join('')
     : '<div class="why" style="padding:6px 4px">위에서 검색해서 고르면 맨 위 탭에 추가돼요.</div>');
 }
-function openLocSheet(){ renderSaved(); openSheet('#locSheet'); setTimeout(() => $('#locSearch').focus(), 300); }
+function openLocSheet(){ renderSaved(); openSheet('#locSheet'); loadGolf(); setTimeout(() => $('#locSearch').focus(), 300); }
+// 내 주변 골프장 (현재 위치 → 없으면 지금 보는 지역 기준)
+$('#golfNearBtn').onclick = async () => {
+  const base = S.gps || S.loc;
+  if (!base){ toast('먼저 현재 위치를 켜 주세요'); return; }
+  const ix = await loadGolf(); if (!ix){ toast('골프장 목록을 불러오지 못했어요'); return; }
+  RESULTS = golfNear(base.lat, base.lon);
+  $('#locSearch').value = '';
+  $('#locResults').innerHTML = `<div class="sec-title">⛳ ${esc(base.name)} 주변 골프장</div>` + RESULTS.map(golfRow).join('');
+  track('golf/near', '주변 골프장');
+};
 $('#locs').onclick = e => {
   const b = e.target.closest('.loc'); if (!b) return;
   const l = b.dataset.l;

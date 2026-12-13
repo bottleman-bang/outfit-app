@@ -11,7 +11,7 @@ AI 코딩 도구(Codex, Claude Code 등)와 사람이 함께 읽는 문서예요
 
 ## 구조 (빌드 없는 정적 PWA, 일반 `<script>`를 순서대로 읽어요)
 `index.html`이 아래 순서로 스크립트를 읽어요. 모든 파일이 전역 변수를 같이 써요.
-`config.js` → `concepts.js` → `phrases.js` → `icons.js` → `regions.js` → `core.js` → `app.js` → `market.js` → `news.js` → `daily.js` → `brief.js`
+`config.js` → `concepts.js` → `phrases.js` → `icons.js` → `regions.js` → `core.js` → `golf.js` → `app.js` → `market.js` → `news.js` → `daily.js` → `brief.js`
 
 | 파일 | 하는 일 |
 |---|---|
@@ -20,6 +20,8 @@ AI 코딩 도구(Codex, Claude Code 등)와 사람이 함께 읽는 문서예요
 | `phrases.js` | 문구 은행. `say()`는 VSEED(날짜·지역·종류) 기준으로 같은 날에는 같은 문구를 골라요 |
 | `regions.js` | 국내 읍·면·동 좌표 (150KB) |
 | **`core.js`** | **앱과 서버가 함께 쓰는 순수 계산.** 날씨 가공 `wx()`, 체감 브리핑, 옷 추천 `recommend()`, 오늘의 브리핑 문장 `buildBrief()`. DOM은 쓰지 않아요 |
+| `golf.js` | ⛳ 골프장 검색(한글·영문·초성·별칭·지역, 영문 오타 허용), 내 주변 골프장, 라운딩 카드(라운딩 지수·티타임·팁·옷차림·주간 지수·길찾기·공유) |
+| `golfdb.js` | 국내 골프장 532곳 DB(약 80KB). 위치 검색을 열 때 불러와요. 다시 만들기: `tools/golf/README.md` |
 | `app.js` | 날씨 화면, 기록, 설정, 위치(GPS·검색), 저장 `S` / `save()` |
 | `market.js` / `news.js` | 증시 화면 / 뉴스 화면. 데이터는 outfit-data의 `market.json`·`news.json`이고, 8분마다 다시 확인해요 |
 | `daily.js` | Daily Up(Talk Pick 영어 첨삭, AI 한 스푼). 영어 읽기 `speakEn()`은 Aura 음성을 쓰고, 안 되면 기기 음성으로 읽어요 |
@@ -35,6 +37,11 @@ AI 코딩 도구(Codex, Claude Code 등)와 사람이 함께 읽는 문서예요
 - `speakable()`이 HTML·이모지·기호를 소리 내기 좋은 문장으로 바꿔요(예: −3° → 영하 3도, m/s → 초속 ○미터).
 - 목소리: 한국어는 기기 내장 음성(`koVoice()`가 프리미엄 > 향상됨 > 기본 순으로 자동 선택, 설정에서 고를 수 있음), 영어는 Aura-2.
   - **iOS는 시리 계열 목소리(예: 지안)를 웹 앱에 주지 않아요.** 그래서 웹 앱 목록에는 유나만 보일 수 있어요. 시리 단축어의 '텍스트 말하기'에서는 고를 수 있어요.
+
+## ⛳ 골프장
+- 위치 검색에서 골프장을 고르면 저장 장소에 `golf: {id, en, holes, type, exact}`가 붙고, 날씨는 그 골프장 좌표로 받아요.
+- 계산은 `core.js`의 `golfDay()`(티타임별 점수·추천 티타임), `golfInsight()`(비거리·클럽·서리·낙뢰·그린), `golfOutfit()` 한 곳에서 해요. 브리핑(시리 포함)에도 `golfBriefLines()`로 한두 문장이 들어가요 → core.js를 바꾸면 Worker도 다시 배포해요.
+- 라운딩 지수: 시간별 점수(비·낙뢰·눈 > 바람·돌풍 > 체감온도 14~26° 밖 > 안개·초미세먼지)의 평균 70% + 최저 30%. 18홀은 그늘집 포함 5시간, 9홀은 2.5시간.
 
 ## 서버: Cloudflare Worker `morningpick-tts` (`tts-worker/`)
 - 주소: https://morningpick-tts.morningpick.workers.dev · 배포: `cd tts-worker && npx wrangler@4 deploy`
@@ -72,6 +79,8 @@ AI 코딩 도구(Codex, Claude Code 등)와 사람이 함께 읽는 문서예요
 - 오늘의 브리핑 버튼·플레이어 추가, 계산 코드를 `core.js`로 분리, 시리 단축어 서버(/brief, /sync)
 - 뉴스·증시 갱신 시간표 변경(outfit-data): 뉴스 7·17시, 증시 7시(미국 중심)·17시(한국 중심), 휴장 자동 판단
 - 한국어 목소리 자동 선택·고르기 추가
+
+- (2026-12) ⛳ 골프장 검색·라운딩 카드 추가 (`golf.js`, `golfdb.js`, `core.js`의 골프 계산)
 
 ## 남은 아이디어
 - 더 자연스러운 한국어 AI 음성: **Supertonic 3**(슈퍼톤 공개 모델, 폰 안에서 실행, 약 400MB, OpenRAIL 라이선스)을 '고품질 목소리 내려받기'로 넣는 방안. 샘플 테스트를 아직 못 했어요(보안 정책으로 실행이 막힘).

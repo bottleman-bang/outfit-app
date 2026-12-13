@@ -595,6 +595,7 @@ function briefWeather(place){
   if (vs != null) out.push(say(vs <= -2 ? PH.yday.colder : vs >= 2 ? PH.yday.warmer : PH.yday.same, 'yd', {n: Math.abs(vs), pv: info.prevLabel}));
   const umb = mode.when ? (sportAlert(info, mode) || umbrellaAlert(info, mode)) : umbrellaAlert(info, mode);
   if (umb) out.push(umb.html);
+  out.push(...golfBriefLines());
   if (P){
     const pb = periodBriefing(info, infos, mode);
     out.push(pb.headline);
@@ -674,6 +675,129 @@ function briefDaily(D){
   return {a, b, c};
 }
 // opt: {news, market, daily, place} → {segs, place}
+/* ================== 골프 라운딩 (앱·시리 브리핑 공용, DOM 없음) ================== */
+// 저장한 장소가 골프장이면 S.loc.golf = {en, holes, type} 이 있어요
+const GOLF_ROUND_H = holes => holes && holes <= 9 ? 2.5 : 5;   // 국내 18홀은 그늘집 포함 약 5시간
+// 한 시간의 라운딩 점수 (0~100): 비·낙뢰·눈 > 바람 > 체감온도 > 안개·미세먼지
+function golfHourScore(x){
+  let s = 100; const why = [];
+  const hit = (n, w) => { if (n > 0){ s -= n; if (w) why.push([n, w]); } };
+  if (x.code >= 95) hit(75, '낙뢰');
+  if (x.snow > 0.05) hit(70, '눈');
+  if (x.mm >= 0.1) hit(Math.min(65, 18 + x.mm * 12), '비');
+  else if (x.p > 20) hit(Math.min(30, (x.p - 20) * 0.45), '비 가능성');
+  if (x.w > 3) hit((x.w - 3) * 5.5, '바람');
+  if (x.g > 9) hit((x.g - 9) * 2.5, '돌풍');
+  const a = x.a;
+  if (a < 14) hit((14 - a) * 2.1 + (a < 0 ? -a * 2 : 0), '추위');
+  if (a > 26) hit((a - 26) * 4.5, '더위');
+  if (x.code === 45 || x.code === 48) hit(10, '안개');
+  if (x.pm25 != null && x.pm25 > 35) hit(x.pm25 > 75 ? 18 : 8, '미세먼지');
+  return {s: Math.max(0, Math.round(s)), why};
+}
+const GOLF_GRADE = s => s >= 85 ? [5, '최고'] : s >= 70 ? [4, '좋음'] : s >= 55 ? [3, '보통'] : s >= 35 ? [2, '나쁨'] : [1, '비추천'];
+const hourOfIso = iso => iso ? +iso.slice(11, 13) + +iso.slice(14, 16) / 60 : null;
+
+// 그날 라운딩 정보: 티타임 후보별 점수, 추천 티타임, 고른 티타임의 시간별 날씨
+function golfDay(i, tee = null, holes = (S.loc && S.loc.golf && S.loc.golf.holes) || 18){
+  const W = wx(); if (!W || !W.D[i]) return null;
+  const Dd = W.D[i], len = GOLF_ROUND_H(holes);
+  const H = W.H.filter(x => x.date === Dd.date);
+  if (H.length < 20) return null;
+  const sr = hourOfIso(Dd.sunrise) ?? 6, ss = hourOfIso(Dd.sunset) ?? 19;
+  const first = Math.max(5, Math.ceil(sr - 0.25)), last = Math.min(20, Math.floor(ss - 1));
+  const nowH = i === 0 ? +W.nowT.slice(11, 13) : -1;
+  const roundOf = t => {
+    const hs = H.filter(x => x.hour >= t && x.hour < t + len);
+    if (!hs.length) return null;
+    const sc = hs.map(golfHourScore), vals = sc.map(x => x.s);
+    const score = Math.round(avg(vals) * 0.7 + Math.min(...vals) * 0.3);
+    const why = {}; sc.forEach(x => x.why.forEach(([n, w]) => why[w] = (why[w] || 0) + n));
+    return {tee: t, score, hs, sc, end: t + len, dark: t + len > ss + 0.1, past: t < nowH,
+      why: Object.entries(why).sort((a, b) => b[1] - a[1]).map(x => x[0])};
+  };
+  const tees = [];
+  for (let t = first; t <= last; t++){ const r = roundOf(t); if (r) tees.push(r); }
+  if (!tees.length) return null;
+  const pool = tees.filter(r => !r.past && !r.dark);
+  const best = (pool.length ? pool : tees).reduce((a, b) => b.score > a.score ? b : a);
+  const sel = (tee != null && tees.find(r => r.tee === tee)) || best;
+  return {i, date: Dd.date, D: Dd, tees, best, sel, len, holes, sunrise: sr, sunset: ss,
+    lastTee: Math.floor(ss - len), elev: S.wx && S.wx.main ? S.wx.main.elevation : null, ...golfInsight(sel, Dd, H, ss)};
+}
+
+// 라운딩 조언: 비거리·클럽·그린·서리·낙뢰·옷차림·챙길 것
+function golfInsight(r, Dd, H, ss){
+  const hs = r.hs, A = avg(hs.map(x => x.a)), T = avg(hs.map(x => x.temp));
+  const wMax = Math.max(...hs.map(x => x.w)), gMax = Math.max(...hs.map(x => x.g)), wAvg = avg(hs.map(x => x.w));
+  const mm = hs.reduce((s, x) => s + x.mm, 0), pMax = Math.max(...hs.map(x => x.p));
+  const tips = [];
+  // 비거리: 20°C 기준 5°C마다 약 2m(드라이버), 고도 300m마다 약 +2%
+  const elev = S.wx && S.wx.main ? S.wx.main.elevation || 0 : 0;
+  const dTemp = Math.round((T - 20) / 5 * 2), dElev = Math.round(elev / 300 * 2 * 2.3); // 드라이버 230m 기준
+  const carry = dTemp + dElev;
+  // 바람 → 클럽 (맞바람 약 4.5m/s 마다 한 클럽)
+  const clubs = wAvg >= 3 ? Math.max(1, Math.round(wAvg / 4.5)) : 0;
+  const dir = hs[Math.floor(hs.length / 2)].dir;
+  if (hs.some(x => x.code >= 95)) tips.push(['⚡', '낙뢰 예보가 있어요. 사이렌이 울리면 바로 경기를 멈추고 클럽하우스나 카트 대피소로 가요', 3]);
+  if (hs.some(x => x.snow > 0.05)) tips.push(['❄️', '눈 예보 · 휴장이나 카트도로 결빙이 있을 수 있어요. 출발 전 골프장에 꼭 확인해요', 3]);
+  // 서리: 맑고 추운 새벽 → 첫 티 지연
+  const dawn = H.filter(x => x.hour >= 4 && x.hour <= 8), dawnMin = dawn.length ? Math.min(...dawn.map(x => x.temp)) : 99;
+  if (r.tee <= 9 && dawnMin <= 1.5 && dawn.some(x => x.cloud < 50) && !hs.some(x => x.snow > 0)) tips.push(['🧊', `새벽 ${Math.round(dawnMin)}°라 서리가 낄 수 있어요. 이른 티타임은 서리 때문에 늦게 시작할 수 있어요`, 2]);
+  if (hs.some(x => (x.code === 45 || x.code === 48) && x.hour <= 10)) tips.push(['🌫️', '아침 안개 · 티샷 방향이 잘 안 보일 수 있어요. 첫 홀은 캐디 안내를 따라요', 2]);
+  if (mm >= 0.5) tips.push(['☔', `라운딩 중 비 ${r1(mm)}mm · 레인웨어 상하, 장갑 여분 2~3개, 우산, 수건을 챙겨요`, 2]);
+  else if (pMax >= 50) tips.push(['🌂', `비 가능성 ${pMax}% · 우산과 여분 장갑을 카트에 실어 둬요`, 1]);
+  if (wMax >= 3) tips.push(['💨', `바람 초속 ${Math.round(wAvg) === Math.round(wMax) ? Math.round(wMax) : `${Math.round(wAvg)}~${Math.round(wMax)}`}m${gMax >= 10 ? `, 돌풍 ${Math.round(gMax)}m` : ''} (${windName(dir)}) · 맞바람 홀은 ${clubs}클럽 길게, 뒷바람 홀은 ${clubs}클럽 짧게${gMax >= 10 ? '. 낮은 탄도로 치면 덜 흔들려요' : ''}`, wMax >= 8 ? 2 : 1]);
+  if (Math.abs(carry) >= 3) tips.push(['🏌️', `드라이버 비거리 약 ${carry > 0 ? '+' : ''}${carry}m 예상 (${dElev >= 3 ? `해발 ${Math.round(elev)}m 공기가 옅어 더 날고, ` : ''}${Math.abs(dTemp) >= 2 ? `기온 ${Math.round(T)}°${dTemp < 0 ? '라 덜 날아요' : '라 잘 날아요'}` : '기온 영향은 작아요'})`, 0]);
+  if (T <= 5) tips.push(['🔥', '공이 차가우면 덜 날아요. 주머니 핫팩에 공 2개를 번갈아 데워 써요', 1]);
+  const rainBefore = H.filter(x => x.hour < r.tee && x.hour >= r.tee - 12).reduce((s, x) => s + x.mm, 0);
+  if (rainBefore >= 3 && mm < 0.5) tips.push(['⛳', `전날 밤~새벽 비 ${Math.round(rainBefore)}mm · 그린이 느리고 런이 적어요. 퍼팅은 조금 세게, 어프로치는 캐리로`, 0]);
+  else if (mm < 0.2 && wAvg >= 4 && avg(hs.map(x => x.rh ?? 60)) < 45) tips.push(['⛳', '건조하고 바람이 있어 그린이 빠를 수 있어요. 내리막 퍼팅 조심', 0]);
+  if (A >= 30) tips.push(['🥵', '폭염 · 그늘집마다 물·이온음료, 쿨토시와 아이스 타월을 챙기고 카트 그늘에서 쉬어요', 2]);
+  if (Dd.uv >= 6 && !(mm >= 0.5)) tips.push(['🧴', `자외선 ${Math.round(Dd.uv)} · 선크림을 전반·후반 시작 전에 다시 발라요`, 1]);
+  const pm = Math.max(...hs.map(x => x.pm25 ?? 0));
+  if (pm > 35) tips.push(['😷', `초미세먼지 ${aqGrade(pm, 'pm25') >= 4 ? '매우 나쁨' : '나쁨'} · 마스크를 챙겨요`, 1]);
+  if (r.dark) tips.push(['🌙', `일몰 ${fmtHM(ss)} · 후반 홀이 어두워요. 야간 조명이 있는지 확인해요`, 2]);
+  tips.sort((a, b) => b[2] - a[2]);
+  return {A: Math.round(A), T: Math.round(T), wAvg, wMax, gMax, mm, pMax, carry, clubs, tips, outfit: golfOutfit(A, mm, pMax, wMax, Dd.uv, hs)};
+}
+const windName = d => ['북풍', '북동풍', '동풍', '남동풍', '남풍', '남서풍', '서풍', '북서풍'][Math.round(((d % 360) + 360) % 360 / 45) % 8];
+const fmtHM = h => { const H = Math.floor(h), M = Math.round((h - H) * 60); return `${H}:${String(M).padStart(2, '0')}`; };
+
+// 골프 옷차림 (라운딩 평균 체감온도 기준) + 챙길 것
+function golfOutfit(A, mm, pMax, wMax, uv, hs){
+  const swing = Math.max(...hs.map(x => x.a)) - Math.min(...hs.map(x => x.a));
+  let wear;
+  if (A >= 27) wear = ['반팔 기능성 폴로', '쿨토시', '통풍 바지 · 스커트', '챙 넓은 모자'];
+  else if (A >= 21) wear = ['반팔 폴로', '얇은 바지 · 스커트', '모자'];
+  else if (A >= 16) wear = ['긴팔 폴로 (또는 반팔 + 쿨토시)', '얇은 바람막이', '긴 바지'];
+  else if (A >= 11) wear = ['긴팔 폴로', '니트 조끼 · 바람막이', '긴 바지'];
+  else if (A >= 6) wear = ['얇은 기모 이너', '긴팔 폴로 · 니트', '경량 패딩 조끼', '기모 바지'];
+  else if (A >= 0) wear = ['기모 이너', '니트', '경량 패딩', '기모 바지', '방한 모자 · 귀마개'];
+  else wear = ['발열 내의 상하', '기모 이너 + 니트', '패딩 점퍼', '방풍 기모 바지', '귀마개 · 넥워머', '양손 방한 장갑'];
+  const bag = [];
+  if (mm >= 0.5) bag.push('레인웨어 상하', '우산', '여분 장갑 2~3개', '방수 골프화', '수건 2장');
+  else if (pMax >= 40) bag.push('우산', '여분 장갑');
+  if (wMax >= 6 && A < 21) bag.push('바람막이');
+  if (A <= 8) bag.push('핫팩', '보온병 차');
+  if (A >= 27) bag.push('아이스 타월', '이온음료');
+  if (uv >= 6 && mm < 0.5) bag.push('선크림', '선글라스');
+  if (swing >= 7) bag.push(`겉옷 (라운딩 중 체감 ${Math.round(swing)}° 차이)`);
+  bag.push('여분 양말');
+  return {wear, bag: [...new Set(bag)]};
+}
+
+// 브리핑용 한두 문장
+function golfBriefLines(){
+  if (!S.loc || !S.loc.golf) return [];
+  const g = golfDay(0); if (!g) return [];
+  const b = g.best, [, gl] = GOLF_GRADE(b.score);
+  const out = [`${S.loc.name} 라운딩 지수는 ${b.score}점, ${jo(gl, '이에요', '예요')}. 추천 티타임은 ${jo(fmtHour(b.tee), '이에요', '예요')}`];
+  const top = g.tips.filter(t => t[2] >= 2).slice(0, 2).map(t => t[1].split(' · ')[0].replace(/\.$/, ''));
+  out.push(...top);
+  return out;
+}
+
 function buildBrief(opt = {}){
   const v0 = window.VSEED;   // 화면의 문구 선택 기준은 그대로 두고 돌려놓아요
   try { return buildBrief0(opt); } finally { window.VSEED = v0; }
@@ -699,4 +823,4 @@ function briefParts(br){
   return {a: j('a', '\n'), b: j('b', ' '), c: j('c', '\n')};
 }
 
-window.MPCore = {setNow: f => { NOWFN = f || (() => new Date()); }, buildModes, buildBrief, briefParts, speakable, nearestKR, inKorea, wxUrls, MODE};
+window.MPCore = {setNow: f => { NOWFN = f || (() => new Date()); }, buildModes, golfDay, buildBrief, briefParts, speakable, nearestKR, inKorea, wxUrls, MODE};
