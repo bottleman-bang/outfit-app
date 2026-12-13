@@ -896,6 +896,17 @@ button{transition:background-color .15s ease-out,border-color .15s ease-out,tran
 .gbk-t span{font-size:12.5px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gbk-go{flex:none;font-size:12.5px;font-weight:800;color:var(--turf-ink)}
 .btn.gbics{width:100%;margin-bottom:10px;background:var(--turf);color:var(--turf-ink)}
+.card.outing h2.oh{font-size:17px;margin-bottom:10px;display:flex;flex-direction:column;gap:2px}
+.card.outing h2.oh small{font-size:12.5px;font-weight:600;color:var(--sub)}
+.orow{display:block;width:100%;text-align:left;padding:13px 14px;border-radius:16px;background:var(--soft);margin-top:8px;min-height:44px}
+.orow .od{font-size:12.5px;font-weight:800;color:var(--sub)}
+.orow .ot{font-size:17px;font-weight:700;margin-top:2px;letter-spacing:-.2px}
+.orow .ot b{font-weight:900;color:var(--ok-ink)}
+.orow .ow{font-size:13.5px;color:var(--sub);margin-top:2px}
+.orow .on2{font-size:13.5px;margin-top:6px;font-weight:600}
+.orow.bad .ot{color:var(--bad-ink)}
+.ochips{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.ochips span{font-size:12.5px;font-weight:700;padding:4px 9px;border-radius:999px;background:var(--card)}
 @media (prefers-reduced-motion: reduce){
   *,*::before,*::after{transition-duration:.01s !important}
   .sheet,.toast,.tip,.ptr{transition-property:opacity !important}
@@ -950,6 +961,7 @@ button{transition:background-color .15s ease-out,border-color .15s ease-out,tran
     </section>
 
     </div><div class="col">
+    <section class="card outing" id="outingCard" hidden aria-label="주말 나들이"></section>
     <section class="card" id="fcCard">
       <div class="fc-head"><h2 style="margin:0;display:flex;align-items:center;gap:2px">예보<button class="icon-btn" id="refreshBtn" aria-label="새로고침"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6.300"/><path d="M20 4v7h-7"/></svg></button></h2>
         <div class="seg2" id="fcTabs"><button data-t="hourly" class="on">시간별</button><button data-t="daily">날짜별</button></div></div>

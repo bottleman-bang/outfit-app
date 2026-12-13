@@ -738,6 +738,53 @@ function rainChangeSum(list){
 }
 const rainChangeText = list => { const r = rainChangeSum(list); return r ? `${r.head} · ${r.items.join(', ')} · ${r.tail}` : ''; };
 
+/* ================== 주말 나들이 시간 (점수 대신 '언제 + 왜') ================== */
+// 한 시간이 산책·놀이터에 괜찮은지: 비·눈·낙뢰 없고, 바람 약하고, 너무 춥거나 덥지 않고, 공기 괜찮음
+function outingHourIssue(x){
+  if (x.code >= 95) return '낙뢰';
+  if (x.snow > 0.05) return '눈';
+  if (x.mm >= 0.1 || x.p >= 40) return '비';
+  if (x.w >= 7 || x.g >= 13) return '강한 바람';
+  if (x.a < 3) return '추위';
+  if (x.a > 31) return '더위';
+  if (x.pm25 != null && x.pm25 > 35) return '미세먼지';
+  return null;
+}
+// i번째 날의 9~18시에서 연속 2시간 이상 괜찮은 구간 → 가장 쾌적한 2시간 추천
+function outingDay(i){
+  const W = wx(); if (!W || !W.D[i]) return null;
+  const Dd = W.D[i], hs = W.H.filter(x => x.date === Dd.date && x.hour >= 9 && x.hour <= 18);
+  if (hs.length < 8) return null;
+  const nowH = i === 0 ? +W.nowT.slice(11, 13) : -1;
+  const ok = hs.map(x => !outingHourIssue(x) && x.hour > nowH - 1);
+  // 괜찮은 구간들
+  const runs = []; let s = null;
+  hs.forEach((x, k) => { if (ok[k] && s == null) s = k; if ((!ok[k] || k === hs.length - 1) && s != null){ const e = ok[k] ? k : k - 1; if (e - s >= 1) runs.push([s, e]); s = null; } });
+  const comfort = x => -Math.abs(x.a - 19) - x.w * 0.8 - (x.cloud > 85 ? 1.5 : 0) - (x.p >= 20 ? 1 : 0);
+  let best = null;
+  for (const [a, b] of runs) for (let k = a; k < b; k++){ const c = comfort(hs[k]) + comfort(hs[k + 1]); if (!best || c > best.c) best = {k, c, run: [a, b]}; }
+  const issues = {}; hs.forEach(x => { const t = outingHourIssue(x); if (t) issues[t] = (issues[t] || 0) + 1; });
+  const mainIssue = Object.entries(issues).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
+  if (!best) return {i, date: Dd.date, ok: false, mainIssue, past: nowH >= 17};
+  const w0 = hs[best.k], w1 = hs[best.k + 1], [ra, rb] = best.run;
+  const A = Math.round((w0.a + w1.a) / 2), wind = Math.max(w0.w, w1.w);
+  const why = [`체감 ${A}°`, wind < 3 ? '바람 약함' : `바람 ${Math.round(wind)}m/s`, (w0.cloud + w1.cloud) / 2 < 40 ? '맑음' : (w0.cloud + w1.cloud) / 2 > 85 ? '흐림' : '구름 조금'];
+  // 그 뒤에 비가 오면 알려 주기
+  const after = hs.slice(best.k + 2).find(x => outingHourIssue(x) === '비' || outingHourIssue(x) === '눈');
+  const before = hs.slice(0, best.k).filter(x => outingHourIssue(x) === '비').pop();
+  const note = after ? `${fmtHour(after.hour)}부터 ${outingHourIssue(after)} 예보` : before ? `${fmtHour(before.hour + 1)}까지 비 온 뒤라 땅이 젖어 있을 수 있어요` : rb - ra >= 4 ? `${fmtRange(hs[ra].hour, hs[rb].hour + 1)} 내내 괜찮아요` : '';
+  return {i, date: Dd.date, ok: true, from: w0.hour, to: w0.hour + 2, why, note, A, uv: Dd.uv, pm: Math.max(w0.pm25 ?? 0, w1.pm25 ?? 0)};
+}
+// 금·토·일에 이번 주말(토·일) 이틀
+function weekendOuting(){
+  const W = wx(); if (!W) return null;
+  const wd = new Date(W.today + 'T12:00').getDay();
+  if (![5, 6, 0].includes(wd)) return null;
+  const days = W.D.slice(0, 3).filter(d => [6, 0].includes(new Date(d.date + 'T12:00').getDay()));
+  const out = days.map(d => outingDay(d.i)).filter(Boolean).filter(x => !(x.i === 0 && x.past));
+  return out.length ? out : null;
+}
+
 /* ================== 골프 라운딩 (앱·시리 브리핑 공용, DOM 없음) ================== */
 // 저장한 장소가 골프장이면 S.loc.golf = {en, holes, type} 이 있어요
 const GOLF_ROUND_H = holes => holes && holes <= 9 ? 2.5 : 5;   // 국내 18홀은 그늘집 포함 약 5시간
@@ -888,4 +935,4 @@ function briefParts(br){
   return {a: j('a', '\n'), b: j('b', ' '), c: j('c', '\n')};
 }
 
-window.MPCore = {setNow: f => { NOWFN = f || (() => new Date()); }, buildModes, golfDay, rainChange, hourlyOf, buildBrief, briefParts, speakable, nearestKR, inKorea, wxUrls, MODE};
+window.MPCore = {setNow: f => { NOWFN = f || (() => new Date()); }, buildModes, golfDay, rainChange, hourlyOf, outingDay, buildBrief, briefParts, speakable, nearestKR, inKorea, wxUrls, MODE};

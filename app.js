@@ -227,7 +227,7 @@ function render(){
     $('#days').innerHTML = ''; $('#heroDate').textContent = '';
     $('#bigTemp').innerHTML = '–°'; $('#heroIcon').innerHTML = wxIcon('partly-day', 84); $('#skyLabel').textContent = '';
     $('#heroSub').textContent = S.loc ? '날씨를 불러오는 중이에요' : '위에서 위치를 설정해 주세요';
-    $('#brief').innerHTML = ''; $('#recCard').hidden = true; $('#fcCard').hidden = true; $('#golfCard').hidden = true; renderGolfBooks();
+    $('#brief').innerHTML = ''; $('#recCard').hidden = true; $('#fcCard').hidden = true; $('#golfCard').hidden = true; $('#outingCard').hidden = true; renderGolfBooks();
     renderRate(); renderInstall(); return;
   }
   renderDays(W);
@@ -328,13 +328,33 @@ function render(){
   $('#recActions').hidden = !isToday(info);
   $('#woreBtn').innerHTML = P ? `👍 ${PP[period].label} 차림대로 입었어요` : '👍 이대로 입었어요';
 
-  renderGolf(); renderGolfBooks();
+  renderGolf(); renderGolfBooks(); renderOuting();
   renderLife(info, mode);
   renderForecast(W, info);
   renderRate(); renderInstall();
   trackDaily(`mode/${mode.kid ? 'kid' : mode.id}`, `추천 확인: ${mode.kid ? '아이' : mode.name}`);
   trackDaily(`learned/${rec.mine ? 'yes' : 'no'}`, rec.mine ? '내 기록 기반 추천' : '기본 추천');
 }
+
+/* ---- 주말 나들이 (금·토·일) ---- */
+function renderOuting(){
+  const el = $('#outingCard'), list = S.outing === false ? null : weekendOuting();
+  if (!list){ el.hidden = true; return; }
+  el.hidden = false;
+  const kid = (S.kids || []).length > 0;
+  el.innerHTML = `<h2 class="oh">${kid ? '🛝 아이와 주말 나들이' : '🧺 주말 나들이'}<small>${esc(S.loc.name)} · 산책·${kid ? '놀이터' : '공원'} 기준</small></h2>` +
+    list.map(o => { const dt = new Date(o.date + 'T00:00'), dn = `${o.i === 0 ? '오늘' : o.i === 1 ? '내일' : ''} ${WD[dt.getDay()]}요일 ${dt.getMonth() + 1}/${dt.getDate()}`.trim();
+      if (!o.ok) return `<button class="orow bad" data-d="${o.i}"><div class="od">${dn}</div><div class="ot">나가기 좋은 2시간이 없어요</div><div class="ow">${o.mainIssue ? `${esc(o.mainIssue)} 때문이에요 · 실내 놀이를 추천해요` : '날씨를 다시 확인해요'}</div></button>`;
+      const tips = [];
+      if (o.uv >= 6) tips.push('선크림·모자'); if (o.A <= 8) tips.push('따뜻한 겉옷'); if (o.A >= 27) tips.push('물·그늘'); if (o.pm > 25) tips.push('공기 보통');
+      return `<button class="orow" data-d="${o.i}"><div class="od">${dn}</div>
+        <div class="ot"><b>${fmtRange(o.from, o.to)}</b> 추천</div>
+        <div class="ow">${o.why.map(esc).join(' · ')}</div>
+        ${o.note ? `<div class="on2">${/비|눈/.test(o.note) && !/온 뒤/.test(o.note) ? '☔' : '🕒'} ${esc(o.note)}</div>` : ''}
+        ${tips.length ? `<div class="ochips">${tips.map(t => `<span>${t}</span>`).join('')}</div>` : ''}</button>`; }).join('') +
+    `<div class="fcnote">비·눈·낙뢰 없고, 바람이 약하고, 체감 3~31°, 초미세먼지 '보통' 이하인 연속 2시간 중 가장 쾌적한 때예요</div>`;
+}
+$('#outingCard').addEventListener('click', e => { const b = e.target.closest('.orow'); if (b){ selectDay(+b.dataset.d); $('#hero').scrollIntoView({behavior: 'smooth', block: 'start'}); } });
 
 /* ---- 생활 정보 (미세먼지·자외선·습도·일출일몰·생활지수) ---- */
 function renderLife(info, mode){
