@@ -1,6 +1,20 @@
 /* ================== 데이터 (뉴스·증시) 공통 ================== */
 const DATA = (window.APP_CONFIG || {}).dataUrl || 'https://raw.githubusercontent.com/bottleman-bang/outfit-data/data/';
 const DC = {};  // 메모리 캐시 {news, market}
+// 💵 우리 집 지갑 한 줄: 원/달러가 지난 거래일보다 오르내린 만큼 '100달러 결제'에 드는 원화로 (예측·권유 없이 방향만)
+function walletLine(mac){
+  const x = (mac.exchange || []).find(e => e.id === 'FX_USDKRW');
+  if (!x || !Number.isFinite(x.price) || !Number.isFinite(x.chg)) return '';
+  const krw = Math.round(x.price * 100), d = Math.round(Math.abs(x.chg) * 100);
+  const at = x.at ? new Date(x.at) : null, atTxt = at && !isNaN(at) ? `${at.getMonth() + 1}/${at.getDate()} ${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')} 기준` : '';
+  const dir = Math.abs(x.chg) < 0.05 ? 0 : x.chg > 0 ? 1 : -1;
+  const head = dir === 0 ? '지난 거래일과 거의 같아요' : `지난 거래일보다 ${fmt(Math.abs(x.chg), 1)}원 ${dir > 0 ? '올랐어요' : '내렸어요'}`;
+  const body = dir === 0 ? `해외 직구·여행에서 100달러는 원화로 약 ${krw.toLocaleString('ko-KR')}원이에요`
+    : `같은 100달러를 결제하면 원화로 약 ${d.toLocaleString('ko-KR')}원 ${dir > 0 ? '더' : '덜'} 들어요 (약 ${krw.toLocaleString('ko-KR')}원)`;
+  return `<div class="wallet"><div class="wt">💵 우리 집 지갑 · 달러당 <b>${fmt(x.price, 1)}원</b> <span class="mc ${dir ? updn(x.chg) : ''}">${head}</span></div>
+    <div class="wb">${body}</div><div class="wn">${atTxt ? atTxt + ' · ' : ''}실제 카드·환전 환율은 은행·카드사 수수료에 따라 달라요</div></div>`;
+}
+
 function dcLoad(name){
   if (DC[name]) return DC[name];
   try { const c = JSON.parse(localStorage.getItem('outfit.' + name)); if (c && c.data) DC[name] = c; } catch(e){}
@@ -223,6 +237,7 @@ async function renderMarket(force){
       const L = (M.world || []).filter(x => x.region === r); if (!L.length) return '';
       return `<div class="rg">${r}</div><div class="idxg sm">${L.map(x => idxTile(x)).join('')}</div>`; }).join('')}</section>
     <section class="card"><h2>💱 환율 · 금리 · 원자재</h2>
+      ${walletLine(mac)}
       <div class="mgrid">
         <div><div class="rg">환율</div>${(mac.exchange || []).map(x => macroRow(x, x.id === '.DXY' ? '' : '원', x.id === '.DXY' ? 2 : 2)).join('')}</div>
         <div><div class="rg">국채 10년물 금리</div>${(mac.bond || []).map(x => macroRow({...x, name: x.name.replace(' 국채 10년', '')}, '%', 3, true)).join('')}</div>
