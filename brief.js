@@ -184,7 +184,8 @@ function brUI(){
   if (sub && !$('#briefBtn')){
     const row = document.createElement('div'); row.className = 'hhead';
     sub.replaceWith(row); row.appendChild(sub);
-    row.insertAdjacentHTML('beforeend', `<button class="brbtn" id="briefBtn" aria-label="오늘의 브리핑 듣기">${brIcon.spk}<span id="briefBtnTxt">오늘의 브리핑</span></button>`);
+    row.insertAdjacentHTML('beforeend', `<button class="brbtn" id="briefBtn" aria-label="오늘의 브리핑 듣기">${brIcon.spk}<span id="briefBtnTxt">오늘의 브리핑</span></button>` +
+      `<button class="icon-btn gear" data-go="set" aria-label="설정"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg></button>`);
   }
   document.body.insertAdjacentHTML('beforeend', `<div class="brp" id="brPlayer" hidden role="region" aria-label="오늘의 브리핑 플레이어">
     <div class="brp-bar"><i id="brProg"></i></div>

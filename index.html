@@ -913,6 +913,43 @@ button{transition:background-color .15s ease-out,border-color .15s ease-out,tran
 .wallet .wt .mc{font-weight:800}
 .wallet .wb{font-size:14px;margin-top:3px;line-height:1.45;word-break:keep-all}
 .wallet .wn{font-size:12px;color:var(--sub);margin-top:5px}
+/* 🤖 AI */
+.topbtns{display:flex;gap:2px;flex:none}
+.hhead .brbtn{margin-left:auto}.hhead .gear{margin-left:-2px}
+.aisub{margin:2px 0 10px;display:flex}.aisub button{flex:1}
+.aic .tt{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.ain{padding:12px 0;border-top:1px solid var(--line)}.ain:first-of-type{border-top:0;padding-top:6px}
+.ain-c{font-size:12.5px;font-weight:800;color:var(--sub);display:flex;gap:6px;align-items:center}
+.ain-new{font-size:11.5px;padding:1px 7px;border-radius:99px;background:var(--acc);color:var(--ink)}
+.ain-t{font-size:17px;line-height:1.4;margin:3px 0 4px;letter-spacing:-.2px;word-break:keep-all}.ain.sm .ain-t{font-size:15px;font-weight:700}
+.ain-t a{color:inherit;text-decoration:none}
+.ain-w{font-size:15px;line-height:1.6;margin:0 0 4px;word-break:keep-all}
+.ain-y{font-size:14.5px;line-height:1.55;margin:0 0 6px;font-weight:600;word-break:keep-all}
+.ain-tags{display:flex;flex-wrap:wrap;gap:5px;margin:4px 0 6px}.ain-tags span{font-size:12.5px;font-weight:700;padding:3px 9px;border-radius:99px;background:var(--soft)}
+.ain-m{font-size:12.5px;color:var(--sub)}.ain-m a{color:var(--sub)}
+.aisrc{font-size:12.5px;color:var(--sub);line-height:1.5;margin:10px 0 0;word-break:keep-all}.aisrc a{color:var(--sub)}
+.aidesc{font-size:14px;color:var(--sub);margin:2px 0 8px;line-height:1.5;word-break:keep-all}
+.aiseg{display:flex;margin:4px 0 8px}.aiseg button{flex:1}
+.aipk{padding:10px 12px;border-radius:14px;background:var(--soft);margin-top:8px}.aipk b{font-size:15.5px}
+.aipk p{margin:3px 0;font-size:14.5px;line-height:1.55;word-break:keep-all}.aipk-h{font-weight:600}.aipk-c{color:var(--sub)}
+.aimini{display:flex;align-items:center;gap:8px;padding:7px 0;font-size:15px;font-weight:600}
+.aimini b{width:18px;text-align:center;font-weight:900}.aimini i{width:9px;height:9px;border-radius:50%;flex:none}.aimini span{flex:1;min-width:0}
+.aimv{font-style:normal;font-size:11.5px;font-weight:800;padding:1px 6px;border-radius:99px;background:var(--soft);color:var(--sub);white-space:nowrap}
+.aimv.up{color:#2F9E44}.aimv.dn{color:#E03131}.aimv.new{background:var(--acc);color:var(--ink)}
+.airk{margin-top:4px}
+.airow{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}.airow:first-child{border-top:0}
+.airn{width:26px;text-align:center;font-size:16px;font-weight:900;flex:none;white-space:nowrap;font-variant-numeric:tabular-nums}
+.airm{flex:1;min-width:0}.airname{font-size:15px;font-weight:700;line-height:1.3;word-break:break-word}
+.airo{font-size:12px;color:var(--sub);display:flex;align-items:center;gap:5px;margin-top:2px;flex-wrap:wrap}.airo i{width:8px;height:8px;border-radius:50%}
+.airbar{position:relative;height:10px;margin-top:6px;border-radius:99px;background:var(--soft)}
+.airbar .ci{position:absolute;top:3px;height:4px;border-radius:99px;opacity:.35}
+.airbar .dot{position:absolute;top:0;width:10px;height:10px;border-radius:50%;transform:translateX(-50%);box-shadow:0 0 0 2px var(--card)}
+.airs{font-size:16px;font-weight:800;text-align:right;min-width:48px;font-variant-numeric:tabular-nums}.airs small{font-size:11px;font-weight:700;color:var(--sub);margin-left:1px}
+.airaxis{display:flex;justify-content:space-between;gap:8px;font-size:11.5px;color:var(--sub);margin:6px 0 0 36px;padding-right:58px;white-space:nowrap}.airaxis span:nth-child(2){white-space:normal;text-align:center;flex:1}
+.aibump{width:100%;height:auto;display:block;margin-top:4px}.aibump .bx{font-size:10px;fill:var(--sub)}
+.ailg{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:6px;font-size:12.5px;font-weight:600}.ailg i{display:inline-block;width:10px;height:3px;border-radius:2px;margin-right:5px;vertical-align:middle}
+.aili{margin:4px 0 8px;padding-left:20px;font-size:15px;line-height:1.6}.aili li{margin-bottom:4px}
+.aistage{font-size:12px;font-weight:800;padding:2px 8px;border-radius:99px;background:var(--acc);margin-left:4px}
 @media (prefers-reduced-motion: reduce){
   *,*::before,*::after{transition-duration:.01s !important}
   .sheet,.toast,.tip,.ptr{transition-property:opacity !important}
@@ -997,7 +1034,7 @@ button{transition:background-color .15s ease-out,border-color .15s ease-out,tran
 <main class="view" id="v-news">
   <div class="wrap">
     <div class="top"><div><b style="font-size:24px">뉴스</b><div class="upd" id="nwUpd"></div></div>
-      <button class="icon-btn" id="nwRefresh" aria-label="새로고침"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6.300"/><path d="M20 4v7h-7"/></svg></button></div>
+      <div class="topbtns"><button class="icon-btn" id="nwRefresh" aria-label="새로고침"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6.300"/><path d="M20 4v7h-7"/></svg></button><button class="icon-btn gear" data-go="set" aria-label="설정"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg></button></div></div>
     <div id="nwBody"></div>
   </div>
 </main>
@@ -1006,17 +1043,27 @@ button{transition:background-color .15s ease-out,border-color .15s ease-out,tran
 <main class="view" id="v-market">
   <div class="wrap">
     <div class="top"><div><b style="font-size:24px">증시</b><div class="upd" id="mkUpd"></div></div>
-      <button class="icon-btn" id="mkRefresh" aria-label="새로고침"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6.300"/><path d="M20 4v7h-7"/></svg></button></div>
+      <div class="topbtns"><button class="icon-btn" id="mkRefresh" aria-label="새로고침"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6.300"/><path d="M20 4v7h-7"/></svg></button><button class="icon-btn gear" data-go="set" aria-label="설정"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg></button></div></div>
     <div id="mkBody"></div>
   </div>
   <div class="tip" id="tipBox"></div>
+</main>
+
+<!-- ============ 🤖 AI ============ -->
+<main class="view" id="v-ai">
+  <div class="wrap">
+    <div class="top"><div><b style="font-size:24px">AI</b><div class="upd" id="aiUpd"></div></div>
+      <div class="topbtns"><button class="icon-btn" id="aiRefresh" aria-label="새로고침"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6.300"/><path d="M20 4v7h-7"/></svg></button><button class="icon-btn gear" data-go="set" aria-label="설정"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg></button></div></div>
+    <div class="seg2 aisub" id="aiSub" role="tablist"><button data-aisub="today" class="on">☀️ 오늘</button><button data-aisub="rank">🏆 모델 순위</button><button data-aisub="tech">🔭 신기술</button></div>
+    <div id="aiBody"></div>
+  </div>
 </main>
 
 <!-- ============ Daily Up ============ -->
 <main class="view" id="v-daily">
   <div class="wrap">
     <div class="top"><div><b style="font-size:24px">Daily Up</b><div class="upd" id="duUpd"></div></div>
-      <button class="icon-btn" id="duRefresh" aria-label="새로고침"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6.300"/><path d="M20 4v7h-7"/></svg></button></div>
+      <div class="topbtns"><button class="icon-btn" id="duRefresh" aria-label="새로고침"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6.300"/><path d="M20 4v7h-7"/></svg></button><button class="icon-btn gear" data-go="set" aria-label="설정"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg></button></div></div>
     <div id="duBody"></div>
   </div>
 </main>
@@ -1024,7 +1071,7 @@ button{transition:background-color .15s ease-out,border-color .15s ease-out,tran
 <!-- ============ 설정 ============ -->
 <main class="view" id="v-set">
   <div class="wrap">
-    <div class="top"><b style="font-size:24px">설정</b></div>
+    <div class="top"><b style="font-size:24px">설정</b><button class="icon-btn" id="setClose" aria-label="설정 닫기"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
 
     <div class="cols"><div class="col">
     <div class="sgroup">🌤️ 날씨</div>
@@ -1064,7 +1111,7 @@ button{transition:background-color .15s ease-out,border-color .15s ease-out,tran
     <div class="card" style="margin-top:4px">
       <button class="set-item" id="talkRow">💬 Talk Pick 보기 <i class="switch" id="talkSwitch"></i></button>
       <button class="set-item" id="talkKoRow">🇰🇷 질문 해석 바로 펼치기 <i class="switch" id="talkKoSwitch"></i></button>
-      <button class="set-item" id="tipRow">🥄 AI 한 스푼 보기 <i class="switch" id="tipSwitch"></i></button>
+      <button class="set-item" id="tipRow">🥄 AI 한 스푼 보기 (AI 탭) <i class="switch" id="tipSwitch"></i></button>
       <div class="steprow"><span>Talk Pick 난이도</span><div class="seg2" id="talkLvOpts"><button data-v="mid">중급</button><button data-v="high">중상급</button></div></div>
       <div class="steprow"><span>🔊 발음</span><div class="seg2" id="voiceOpts"><button data-v="us">미국</button><button data-v="uk">영국</button></div></div>
       <div class="steprow"><span>읽기 속도</span><div class="seg2" id="rateOpts"><button data-v="0">보통</button><button data-v="1">천천히</button></div></div>
@@ -1159,8 +1206,8 @@ button{transition:background-color .15s ease-out,border-color .15s ease-out,tran
   <button class="on" aria-current="page" data-view="home"><span class="e"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="8" r="3"/><path d="M8 2v1M2 8h1M3.8 3.8l.7.7M12.2 3.8l-.7.7"/><path d="M9 20h8.5a3.5 3.5 0 0 0 .4-7A5 5 0 0 0 8.300 13.600 3.250 3.250 0 0 0 9 20Z"/></svg></span>날씨</button>
   <button data-view="news"><span class="e"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9h10M7 13h5M7 16h5M15.500 13h1.500v3h-1.500z"/></svg></span>뉴스</button>
   <button data-view="market"><span class="e"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v13a3 3 0 0 0 3 3h13"/><path d="m8 14 3.500-4 3 3L20 7M16 7h4v4"/></svg></span>증시</button>
+  <button data-view="ai"><span class="e"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="7" width="16" height="12" rx="4"/><path d="M12 3v4M9 12h.01M15 12h.01M9.5 16h5"/></svg></span>AI<i class="ndot" id="aiDot" hidden></i></button>
   <button data-view="daily"><span class="e"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21v-8"/><path d="M12 13C12 9 9 7 4 7c0 4 3 6 8 6ZM12 11c0-4 3-7 8-7 0 5-3 7-8 7Z"/></svg></span>Daily Up<i class="ndot" id="duDot" hidden></i></button>
-  <button data-view="set"><span class="e"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg></span>설정</button>
 </nav>
 
 <div class="dim" id="dim"></div>
@@ -1249,6 +1296,7 @@ button{transition:background-color .15s ease-out,border-color .15s ease-out,tran
 <script src="market.js"></script>
 <script src="news.js"></script>
 <script src="daily.js"></script>
+<script src="ai.js"></script>
 <script src="brief.js"></script>
 </body>
 </html>

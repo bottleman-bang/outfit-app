@@ -11,7 +11,7 @@ AI 코딩 도구(Codex, Claude Code 등)와 사람이 함께 읽는 문서예요
 
 ## 구조 (빌드 없는 정적 PWA, 일반 `<script>`를 순서대로 읽어요)
 `index.html`이 아래 순서로 스크립트를 읽어요. 모든 파일이 전역 변수를 같이 써요.
-`config.js` → `concepts.js` → `phrases.js` → `icons.js` → `regions.js` → `core.js` → `golf.js` → `app.js` → `market.js` → `news.js` → `daily.js` → `brief.js`
+`config.js` → `concepts.js` → `phrases.js` → `icons.js` → `regions.js` → `core.js` → `golf.js` → `app.js` → `market.js` → `news.js` → `daily.js` → `ai.js` → `brief.js`
 
 | 파일 | 하는 일 |
 |---|---|
@@ -24,11 +24,17 @@ AI 코딩 도구(Codex, Claude Code 등)와 사람이 함께 읽는 문서예요
 | `golfdb.js` | 국내 골프장 532곳 DB(약 80KB). 위치 검색을 열 때 불러와요. 다시 만들기: `tools/golf/README.md` |
 | `app.js` | 날씨 화면, 기록, 설정, 위치(GPS·검색), 저장 `S` / `save()` |
 | `market.js` / `news.js` | 증시 화면 / 뉴스 화면. 데이터는 outfit-data의 `market.json`·`news.json`이고, 8분마다 다시 확인해요 |
-| `daily.js` | Daily Up(Talk Pick 영어 첨삭, AI 한 스푼). 영어 읽기 `speakEn()`은 Aura 음성을 쓰고, 안 되면 기기 음성으로 읽어요 |
+| `ai.js` | 🤖 AI 탭: 오늘(AI 소식 최대 3가지·AI 한 스푼·써볼 만한 것) / 모델 순위(Arena 사람 투표·Epoch ECI, 8주 순위 그래프) / 신기술(주간 기술 이야기). 데이터는 outfit-data의 `ai.json`(7·17시) |
+| `daily.js` | Daily Up(Talk Pick 영어 첨삭). AI 한 스푼 카드 `tipCard()`도 여기 있지만 화면은 AI 탭에서 보여요. 영어 읽기 `speakEn()`은 Aura 음성을 쓰고, 안 되면 기기 음성으로 읽어요 |
 | `brief.js` | 🔊 오늘의 브리핑 재생기(일시정지·다음·정지), 시리용 설정 동기화, 한국어 목소리 선택 |
 | `tts-worker/` | Cloudflare Worker 서버(아래). **Pages 배포에는 넣지 않아요** |
 | `morningpick-brief.shortcut` | 서명된 아이폰 단축어("모닝픽 오늘의 브리핑 읽어줘") |
 | `_headers` | Cloudflare Pages 응답 헤더(단축어 파일 다운로드 이름) |
+
+## 화면 구성
+- 하단 탭: 날씨 · 뉴스 · 증시 · 🤖 AI · Daily Up. **설정은 각 화면 오른쪽 위 ⚙️**(설정 화면의 ✕로 돌아가요). 2026-12 아스트라 6.3과 토론해 정했어요.
+- AI 탭 원칙(토론 합의): 점수는 공식 공개 데이터를 그대로(합치거나 AI가 고치지 않음), 두 기관 점수는 탭을 나눠 섞지 않음, 신뢰구간을 점+띠로 표시,
+  '국내 이용·한국어·무료' 칩은 기사에 명시된 경우만, 기술 이야기는 출시 시기·가격을 추측하지 않음, 중요한 소식이 1개면 1개만.
 
 ## 🔊 오늘의 브리핑
 - 날씨 화면 오른쪽 위 버튼으로 시작해요. 순서는 날씨 → 뉴스 → 증시 → Daily Up이에요.
@@ -102,9 +108,11 @@ AI 코딩 도구(Codex, Claude Code 등)와 사람이 함께 읽는 문서예요
 - (2026-12) ⛳ 골프장 검색·라운딩 카드 추가 (`golf.js`, `golfdb.js`, `core.js`의 골프 계산)
 - (2026-12) 🔔 어젯밤 예보 대비 새로 생긴 비 알려주기 (GPT와 토론한 로드맵 1단계)
 - (2026-12) 로드맵 2단계(골프 예약·.ics, 주말 나들이, 우리 집 지갑)·3단계(비 알림 웹 푸시) (sw v31)
+- (2026-12) 🤖 AI 탭 신설, AI 한 스푼 이동, 설정은 ⚙️로 (sw v32)
 
 ## 남은 아이디어
 - 비 알림 다음 후보: 골프 예약 전날 저녁 '라운딩 지수' 알림(같은 cron 재사용)
+- AI 탭 다음 후보(토론 2·3순위): 관심 AI 서비스 고르기·변경 알림, 브리핑에 AI 소식 한 줄, LiveBench·Artificial Analysis, '출시 시점별 최고 점수' 특집
 - 더 자연스러운 한국어 AI 음성: **Supertonic 3**(슈퍼톤 공개 모델, 폰 안에서 실행, 약 400MB, OpenRAIL 라이선스)을 '고품질 목소리 내려받기'로 넣는 방안. 샘플 테스트를 아직 못 했어요(보안 정책으로 실행이 막힘).
 - Gemini 음성: 무료 한도가 계정마다 다르고 적어요. 키는 사용자가 직접 `wrangler secret put`으로 넣어야 해요.
 - 안드로이드 음성 비서는 무료 공식 방법이 없어서, 홈 화면 아이콘을 길게 눌러 나오는 '오늘의 브리핑'으로 대신해요.

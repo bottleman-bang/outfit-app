@@ -639,6 +639,7 @@ $('#kidDel').onclick = () => {
 };
 
 /* ================== 탭 / 시트 ================== */
+let lastView = 'home';
 function showView(v){
   document.querySelectorAll('.view').forEach(e => e.classList.toggle('on', e.id === 'v-'+v));
   const tab = v === 'hist' ? 'home' : v;
@@ -650,10 +651,15 @@ function showView(v){
   if (v === 'news') renderNews();
   if (v === 'market') renderMarket();
   if (v === 'daily'){ renderDailyUp(); if (!S.duSeen){ S.duSeen = true; save(); } $('#duDot').hidden = true; }
+  if (v === 'ai') renderAI();
+  if (v !== 'set') lastView = v;
   try { sessionStorage.setItem('view', v); } catch(e){}
   scrollTo(0,0);
 }
 document.querySelectorAll('.subtabs').forEach(el => el.addEventListener('click', e => { const b = e.target.closest('button'); if (b) showView(b.dataset.sub); }));
+// ⚙️ 설정은 각 화면 오른쪽 위 버튼으로 (하단 탭은 날씨·뉴스·증시·AI·Daily Up)
+document.addEventListener('click', e => { if (e.target.closest('[data-go="set"]')) showView('set'); });
+$('#setClose').onclick = () => showView(lastView || 'home');
 $('#nwRefresh').onclick = () => { toast('뉴스를 새로 불러와요'); renderNews(true); };
 $('#mkRefresh').onclick = () => { toast('시장 데이터를 새로 불러와요'); renderMarket(true); };
 let openSheetEl = null;

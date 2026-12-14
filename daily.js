@@ -274,10 +274,10 @@ async function renderDailyUp(force){
     try { D = await loadData('daily', force); } catch(e){ if (!D){ el.innerHTML = '<div class="empty"><div class="e">📡</div>불러오지 못했어요.<br>인터넷 연결을 확인해 주세요.</div>'; return; } }
   } else if (needsFeedCheck('daily')) loadData('daily', true).then(() => { if ($('#v-daily').classList.contains('on') && !talkBusy && document.activeElement?.id !== 'tkInput') renderDailyUp(); }).catch(() => {});
   updateFeedLabel('daily', D);
-  const parts = [S.talkOn !== false ? talkCard(D) : '', S.tipOn !== false ? tipCard(D) : ''].filter(Boolean);
-  el.innerHTML = (parts.length ? `<div class="cols${parts.length < 2 ? ' one' : ''}">${parts.map(x => `<div class="col">${x}</div>`).join('')}</div>`
-    : '<div class="empty"><div class="e">🌱</div>설정 → Daily Up에서 보고 싶은 메뉴를 켜 주세요</div>') +
-    '<p class="disc">💬 질문·해설·모범 답안과 🥄 AI 한 스푼은 매일 아침 AI(Gemini)가 만들어요 · 첨삭은 무료 공개 AI(Pollinations)가 해요 · AI 설명은 틀릴 수 있어요</p>';
+  // 🥄 AI 한 스푼은 🤖 AI 탭으로 옮겼어요 (Daily Up은 영어 Talk Pick)
+  el.innerHTML = (S.talkOn !== false ? `<div class="cols one"><div class="col">${talkCard(D)}</div></div>`
+    : '<div class="empty"><div class="e">🌱</div>설정 → Daily Up에서 Talk Pick을 켜 주세요<br><small>🥄 AI 한 스푼은 아래 🤖 AI 탭에 있어요</small></div>') +
+    '<p class="disc">💬 질문·해설·모범 답안은 매일 아침 AI(Gemini)가 만들어요 · 첨삭은 무료 공개 AI(Pollinations)가 해요 · AI 설명은 틀릴 수 있어요 · 🥄 AI 한 스푼은 🤖 AI 탭으로 옮겼어요</p>';
   talkCount();
   trackDaily('tab/daily', 'Daily Up 탭');
 }
@@ -318,7 +318,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('click', e => {
   const sb = e.target.closest('.say[data-say]'); if (sb){ speakEn(sb.dataset.say, sb); return; }
-  if (!e.target.closest('#v-daily')) return;
+  if (!e.target.closest('#v-daily, #v-ai')) return;
   const D = duData(); if (!D) return;
   const lvb = e.target.closest('#tkLv [data-lv]');
   if (lvb){ S.talkLv = lvb.dataset.lv; save(); rerender('talkCard', talkCard(D)); return; }
@@ -354,7 +354,7 @@ $('#duRefresh').onclick = () => { toast('Daily Up을 새로 불러와요'); rend
 // 화면을 계속 켜 두거나 홈 화면에서 돌아와도 현재 회차를 확인해요.
 async function refreshVisibleFeed(){
   if (document.hidden) return;
-  const name = ['news', 'market', 'daily'].find(n => $('#v-' + n).classList.contains('on'));
+  const name = ['news', 'market', 'daily', 'ai'].find(n => $('#v-' + n).classList.contains('on'));
   if (!name) return;
   const previous = dcLoad(name)?.data;
   if (previous) updateFeedLabel(name, previous);
@@ -365,7 +365,7 @@ async function refreshVisibleFeed(){
     if (!$('#v-' + name).classList.contains('on')) return;
     updateFeedLabel(name, data);
     if (!previous || previous.updated !== data.updated){
-      ({news: renderNews, market: renderMarket, daily: renderDailyUp})[name]();
+      ({news: renderNews, market: renderMarket, daily: renderDailyUp, ai: renderAI})[name]();
     }
   } catch(e){}
 }

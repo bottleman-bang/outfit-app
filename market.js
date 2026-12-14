@@ -74,7 +74,7 @@ function updateFeedLabel(name, data){
   pieces.push('다음 예정 ' + (next >= midnight + 86400e3 ? '내일 ' : '') + hour(next) + ' · 한국시간');
   if (data.focus) pieces.push(data.focus === 'us' ? '미국 증시 중심' : '한국 증시 중심');
   if (failedData[name]) pieces.push('연결 실패 · 저장본 표시');
-  $({market:'#mkUpd', news:'#nwUpd', daily:'#duUpd'}[name]).textContent = pieces.join(' · ');
+  $({market:'#mkUpd', news:'#nwUpd', daily:'#duUpd', ai:'#aiUpd'}[name]).textContent = pieces.join(' · ');
 }
 function needsFeedCheck(name){
   const last = dcLoad(name)?.at || 0;
