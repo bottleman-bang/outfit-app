@@ -2,7 +2,7 @@
 // 실시간 첨삭: 무료·키 없는 공개 AI (Pollinations, IP당 45초에 1번). 매일 아침 Gemini가 만든 '선생님 노트'를 함께 보내 정확도를 높여요.
 const TALK_AI = 'https://text.pollinations.ai/openai';
 const DU_LV = {mid: '중급', high: '중상급'};
-const TIP_LV = {'입문': '🌱 입문', '활용': '🌿 활용', '심화': '🌳 심화'};
+const TIP_LV = {'입문': '🌱 입문', '활용': '🌿 활용', '심화': '🌳 심화', '실전': '🛠️ 실전', '전문': '🎓 전문'};
 let duTalkIdx = 0, duTipIdx = 0, talkBusy = null;
 const talkDraft = {};
 
@@ -241,6 +241,8 @@ function tipCard(D){
     ${q.options.map((o, j) => `<button class="qo ${pick == null ? '' : j === q.answer ? 'ok' : j === pick ? 'no' : 'qdim'}" data-q="${j}" ${pick == null ? '' : 'disabled'}>
       ${pick == null ? '' : j === q.answer ? '⭕ ' : j === pick ? '❌ ' : ''}${esc(o)}</button>`).join('')}
     ${pick == null ? '' : `<div class="qx">${pick === q.answer ? '🎉 정답이에요!' : '아쉬워요! 정답은 ' + (q.answer + 1) + '번이에요.'} ${esc(q.explain || '')}</div>`}</div>` : '';
+  const hist = tips.length > 1 ? `<div class="nkw-h">📚 지난 AI 한 스푼</div><div class="nhist">${tips.map((x, j) => `<button data-pi="${j}" class="${j === i ? 'on' : ''}"><b>${mdDate(x.date)}</b> ${esc(x.title)}</button>`).join('')}</div>` : '';
+  if (n.v === 2) return tipCard2(n, quiz, hist);
   return `<section class="card note aitip" id="tipCard">
     <div class="tt">🥄 AI 한 스푼 <span class="badge">${TIP_LV[n.level] || esc(n.level || '')}</span><span class="nd">${mdDate(n.date)}</span></div>
     ${n.catKo ? `<div class="tip-cat">${esc(n.catKo)}</div>` : ''}
@@ -261,7 +263,36 @@ function tipCard(D){
     ${(n.keywords || []).length ? `<div class="nkw-h">📌 오늘의 키워드</div>${n.keywords.map(k => `<details class="nkw"><summary>${esc(k.term)}<span>▾</span></summary>
       <div class="kd">${esc(k.desc)}</div></details>`).join('')}` : ''}
     ${quiz}
-    ${tips.length > 1 ? `<div class="nkw-h">📚 지난 AI 한 스푼</div><div class="nhist">${tips.map((x, j) => `<button data-pi="${j}" class="${j === i ? 'on' : ''}"><b>${mdDate(x.date)}</b> ${esc(x.title)}</button>`).join('')}</div>` : ''}
+    ${hist}
+  </section>`;
+}
+// 2026-12 개편 형식: 오늘의 문제 → 핵심 원리 → 자세히 → 실전 실험 → 확인 기준 → 함정 → 더 깊이 (근거·출처는 사람이 고른 것)
+function tipCard2(n, quiz, hist){
+  const ul = (a, cls = '') => `<ul class="tul ${cls}">${a.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
+  const body = n.body || [], r = n.recipe;
+  return `<section class="card note aitip" id="tipCard">
+    <div class="tt">🥄 AI 한 스푼 <span class="badge">${TIP_LV[n.level] || esc(n.level || '')}</span><span class="nd">${mdDate(n.date)}</span></div>
+    ${n.catKo ? `<div class="tip-cat">${esc(n.catKo)}</div>` : ''}
+    <h3 class="ntitle">${esc(n.title)}</h3>
+    ${n.problem ? `<div class="tprob"><b>🤔 오늘의 문제</b>${esc(n.problem)}</div>` : ''}
+    ${(n.principle || []).length ? `<div class="nkw-h">⚙️ 핵심 원리</div><ol class="stp tpr">${n.principle.map(s => `<li>${esc(s)}</li>`).join('')}</ol>` : ''}
+    ${body[0] ? `<p class="np">${esc(body[0])}</p>` : ''}
+    ${body.length > 1 || n.myth ? `<details class="nread"><summary><span class="c">자세히 읽기 ▾</span><span class="o">접기 ▴</span></summary>
+      ${body.slice(1).map(p => `<p class="np">${esc(p)}</p>`).join('')}
+      ${n.myth ? `<div class="tmyth"><b>🙅 흔한 오해</b> “${esc(n.myth)}”${n.mythFix ? `<p>${esc(n.mythFix)}</p>` : ''}</div>` : ''}</details>` : ''}
+    ${r ? `<div class="nkw-h">🧪 실전 실험</div>${r.desc ? `<p class="np" style="margin-bottom:4px">${esc(r.desc)}</p>` : ''}
+      <pre class="ptx">${esc(r.prompt)}</pre><button class="cpy" data-copy="${esc(r.prompt)}">📋 복사</button>
+      ${r.expect ? `<p class="texp">👀 ${esc(r.expect)}</p>` : ''}` : ''}
+    ${(n.verify || []).length ? `<div class="nkw-h">✔️ 잘 됐는지 확인하기</div>${ul(n.verify, 'ok')}` : ''}
+    ${(n.pitfalls || []).length ? `<div class="nkw-h">🕳️ 한계와 함정</div>${ul(n.pitfalls, 'warn')}` : ''}
+    ${n.when && (n.when.use || n.when.avoid) ? `<div class="twhen">${n.when.use ? `<div><b>👍 쓰면 좋은 때</b>${esc(n.when.use)}</div>` : ''}${n.when.avoid ? `<div><b>✋ 안 쓰는 게 나은 때</b>${esc(n.when.avoid)}</div>` : ''}</div>` : ''}
+    ${n.takeaway ? `<div class="ntake">✅ ${esc(n.takeaway)}</div>` : ''}
+    ${(n.keywords || []).length ? `<div class="nkw-h">🔎 더 깊이</div>${n.keywords.map(k => `<details class="nkw"><summary>${esc(k.term)}<span>▾</span></summary>
+      <div class="kd">${esc(k.desc)}</div></details>`).join('')}` : ''}
+    ${(n.sources || []).length ? `<div class="tsrc">📎 근거 자료 ${n.sources.map(x => `<a href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.t)}</a>`).join(' · ')}</div>` : ''}
+    ${quiz}
+    <p class="tnote">사람이 검토한 근거를 바탕으로 AI(Gemini)가 쓰고 한 번 더 검수했어요 · 그래도 틀릴 수 있어요</p>
+    ${hist}
   </section>`;
 }
 
